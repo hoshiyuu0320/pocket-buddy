@@ -1,4 +1,4 @@
-# FIT-CONNECT - 新機能タスク一覧
+# Pocket Buddy - 新機能タスク一覧
 
 **作成日**: 2026年3月29日
 **バージョン**: 2.0
@@ -126,7 +126,8 @@
   - [x] （フォローアップ候補）Android のアプリ名が `fit_connect_mobile` のまま（マニフェストの `android:label`）。Health Connect の権限画面（「Allow fit_connect_mobile to access your fitness and wellness data?」）とホーム画面に出る。iOS の表示名は「Pocket Buddy」に変更済み（2026-12-12、ブランチ `chore/pocketbuddy-display-name-iphone-only`。あわせて iOS を iPhone 専用に: `TARGETED_DEVICE_FAMILY = 1`、`UISupportedInterfaceOrientations~ipad` を削除）。Android の表示名はオーナーが決める（2026-12-13 `android:label` を Pocket Buddy に変更。chore/pocket-buddy-rename）
   - [x] Dart パッケージ名を `fit_connect_mobile` → `pocket_buddy` に変更（`package:pocket_buddy/...`。2026-12-13、ブランチ `chore/pocket-buddy-rename`）。Web の package.json の name も `pocket-buddy-web` に変更。**他のブランチは取り込み後に `git grep -lz "package:fit_connect_mobile/" -- fit-connect-mobile | xargs -0 perl -pi -e "s{package:fit_connect_mobile/}{package:pocket_buddy/}g"` を流す**
   - [ ] （フォローアップ・リリース前に判断）アプリ内・Web・規約に残る「FIT-CONNECT」の表記を Pocket Buddy に直す（Mobile: ようこそ画面・同意ダイアログ・設定のバージョン表記・睡眠の権限案内・`MaterialApp.title`。Web: `siteConfig`・ヘッダー・LP・OGP・利用規約 / プライバシーポリシー / 特商法のサービス名）。規約の文言はオーナーが決める
-  - [ ] （フォローアップ・1.0.0 リリース後）フォルダ名（`fit-connect-mobile/`・`fit-connect/`）と GitHub リポジトリ名の変更。開いているブランチと worktree が少ないときに、Vercel の Root Directory の変更と合わせて行う。iOS の `Runner`、Android の applicationId（`com.fitconnect.fit_connect_mobile`）、ディープリンクのスキーム（`fitconnectmobile://`）は変えない
+  - [x] （フォローアップ・1.0.0 リリース後）フォルダ名（`fit-connect-mobile/`・`fit-connect/`）と GitHub リポジトリ名の変更。開いているブランチと worktree が少ないときに、Vercel の Root Directory の変更と合わせて行う。iOS の `Runner`、Android の applicationId（`com.fitconnect.fit_connect_mobile`）、ディープリンクのスキーム（`fitconnectmobile://`）は変えない
+    - 2026-12-17 フォルダ改名（`fit-connect/` → `pocket-buddy-studio/`、`fit-connect-mobile/` → `pocket-buddy-app/`）と現行ドキュメント・設定・コメントのパス更新（ブランチ `chore/rename-inner-dirs-pocket-buddy`）。GitHub リポジトリは `hoshiyuu0320/pocket-buddy` に変更済み。**残作業: Vercel の Root Directory を `pocket-buddy-studio` に変更**。他のブランチは取り込み時にパスの衝突（rename）に注意
   - [x] 睡眠を起床日でまとめるとき、0 時（JST）より前に終わるステージが前日に入っていた（2026-11-14 修正、ブランチ `fix/sleep-night-grouping`。#117 を 2026-11-23 にマージ）
     - iOS も同じ。既存の不具合
     - `getSleepData` を、点をひと晩ずつまとめてから（隙間が 3 時間未満なら同じ晩）、その晩の起床の JST 日付で分けるようにした
@@ -861,6 +862,19 @@
 - **AI・Pro 価値**: AI返信候補（cat1 3-A、Pro の目玉としてフェーズ6直後への繰り上げ候補）/ AI相談（cat1 4-A）/ 週次自動サマリー（cat1 5-A）/ AIワークアウトプラン下書き（cat8 8-8-A）— いずれも着手前に `ai_usage_logs` 統一（統合判断6）と原価試算が必要
 - **コミュニケーション**: LINE通知連携（cat6 1-A）/ トレーナーモード（cat6 1-C・中期本命）/ 一斉送信（cat6 2-A）/ テンプレート = `templates(kind)` 統一（cat6 3-A + cat1 3-B/7-A）/ 動画添付（cat6 4-A、egress コスト試算必須）/ 種目参考URL→種目ライブラリ（cat6 5-A→5-B、統合判断4）
 - **記録・データ**: 活動量連携 + カロリー収支ダッシュボード（cat5 A-1/A-2）/ バーコード・食品DB（cat5 B-1/B-2）/ AI推定の修正差分ログ（cat5 C-1）/ 過去日付記録 + スクショ1日一括（cat5 D-1/D-2）/ 期間統計（cat5 E-1/E-2）/ 体組成・周囲径・水分（cat5 F-1〜F-3）/ 体重予測の Mobile 表示（cat2 7-A）
+- **スケジュール（#148 予約スケジュールグリッド）**: フェーズA の DB/API の土台（PR #174）と Studio のグリッドUI（stacked PR）を実装済み・レビュー待ち（2026-12-18）
+  - [x] DB: `trainer_schedules` を1曜日に複数区間へ（migration `20261218000000_trainer_schedules_multi_interval.sql`。UNIQUE (trainer_id, day_of_week) を外し、CHECK start_time < end_time を追加。既存データは変換しない）/ 日付単位の休み `trainer_schedule_exceptions`（`20261218000100_create_trainer_schedule_exceptions.sql`。kind は 'off' のみ、時刻は両方 NULL=終日・両方ありで start<end。RLS は trainer_schedules と同じ方針）
+  - [x] Web API: `PUT /api/trainer-schedules` は複数区間を受け、曜日ごとに重なり・隣接を結合して丸ごと置き換える（30分刻み以外・start>=end は 400、is_available=false の項目は捨てる＝現行の設定画面の形式と互換）。GET は曜日→開始時刻順
+  - [x] Mobile: 取得順に開始時刻を追加、例外のモデル `TrainerScheduleException` を追加
+  - [ ] 本番への migration 適用（オーナー作業）/ SQL テスト `trainer_schedules_multi_interval_test.sql` のローカルスタックでの実行
+  - [x] グリッドUI（Studio、デザイン v2、stacked PR・ブランチ `feature/reservation-schedule-grid-ui-148`、2026-12-18）: 画面A 日付付き週グリッド（2層表示: 基本パターン=薄／この週の設定=濃／この週はOFF=斜線＋破線）・画面A' 基本パターン編集モード・画面B 予約設定カード。画面C（クライアント予約）は対象外
+    - DB: `20261218000200_trainer_schedule_exceptions_custom.sql`（kind に 'custom' を追加。custom は時刻必須。RLS は kind を見ないので変更なし）/ `20261218000300_trainers_booking_settings.sql`（trainers に `booking_session_minutes` 60・`booking_buffer_minutes` 0・`booking_cancel_deadline_hours` 24・`booking_window_weeks` 4）
+    - API: `GET /api/trainer-schedule-exceptions`・`PUT/DELETE /api/trainer-schedule-exceptions/week`（週の内容を送ると基本パターンとの差分を off/custom で保存。apply_to_pattern で基本パターンも置き換え）・`GET/PUT /api/trainers/booking-settings`
+    - 解決順: その日の例外 ＞ 基本パターン。実効 = (基本パターン − off) ∪ custom。終日 off はその日の custom も消す
+  - [ ] 本番への migration 適用（`20261218000200`・`20261218000300`、オーナー作業）/ SQL テスト `trainer_schedule_exceptions_custom_test.sql`・`trainers_booking_settings_test.sql` のローカルスタックでの実行
+  - [ ] 安全弁(a)「影響する予約◯件」警告（例外 off の保存時に既存予約と重なる件数を出す）→ フェーズB の予約 RPC・予約の表と一緒に実装（重なりの定義をバッファ込みの空き枠計算とそろえるため）
+  - [ ] Mobile: `TrainerScheduleException` の kind に 'custom' を扱う（今は isOff だけ。例外を読む画面はまだ無い）。trainers の予約設定の列をモデルへ（フェーズB の画面C で）
+  - [ ] フェーズB（予約RPC・空き枠計算・通知・承認フロー #153・予約変更 #152）/ 画面C（クライアント予約）
 - **スケジュール**: 予約リクエスト承認制（cat4 課題1-A）/ オフ日・トレーナーステータス（cat4 課題4）/ カレンダーD&D・一括入力（cat4 課題5）/ ICSフィード→Google Calendar 連携（cat4 課題6）
 - **収益・グロース**: Stripe Connect 決済代行（cat3 2-B）/ 紹介コード（cat3 5-A、統合判断5）/ 進捗写真（cat2 5-A、統合判断3）→ シェアカード（cat8 8-1-A）/ チャレンジ・リーダーボード（cat8 8-2-A、母数が立ってから）/ Android QA 基盤（cat8 8-6-A）
 - **顧客体験**: 目標詳細画面・相談導線（cat2 6-A/6-B）/ 顧客向け週次サマリー配信（cat1 5-B）/ オンボーディング拡張（フェーズ3 + cat2 3-B）
