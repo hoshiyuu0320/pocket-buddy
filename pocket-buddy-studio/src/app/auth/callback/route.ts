@@ -1,10 +1,24 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import type { User } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
+function getBaseUrl(request: Request): string {
+  const { origin } = new URL(request.url)
+  if (process.env.NODE_ENV === 'development') return origin
+  const forwardedHost = request.headers.get('x-forwarded-host')
+  return forwardedHost ? `https://${forwardedHost}` : origin
+}
+
+function toErrorInfo(error: unknown) {
+  const { name, code, status } = (error ?? {}) as { name?: string; code?: string; status?: number }
+  return { name, code, status }
+}
+
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
+  const { searchParams } = new URL(request.url)
+  const baseUrl = getBaseUrl(request)
   const code = searchParams.get('code')
   const next = searchParams.get('next') ?? '/dashboard'
 
@@ -31,11 +45,17 @@ export async function GET(request: Request) {
       }
     )
 
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+    let user: User | null = null
+    let exchangeError: unknown = null
+    try {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+      user = error ? null : data.user
+      exchangeError = error
+    } catch (error) {
+      exchangeError = error
+    }
 
-    if (!error && data.user) {
-      const user = data.user
-
+    if (user) {
       // トレーナーレコードの upsert（ON CONFLICT DO NOTHING）
       let isNewUser = false
       try {
@@ -77,18 +97,23 @@ export async function GET(request: Request) {
         ? `${next}${next.includes('?') ? '&' : '?'}welcome=true`
         : next
 
-      const forwardedHost = request.headers.get('x-forwarded-host')
-      const isLocalEnv = process.env.NODE_ENV === 'development'
-
-      if (isLocalEnv) {
-        return NextResponse.redirect(`${origin}${redirectPath}`)
-      } else if (forwardedHost) {
-        return NextResponse.redirect(`https://${forwardedHost}${redirectPath}`)
-      } else {
-        return NextResponse.redirect(`${origin}${redirectPath}`)
-      }
+      return NextResponse.redirect(`${baseUrl}${redirectPath}`)
     }
+
+    const errorInfo = toErrorInfo(exchangeError)
+    console.error('認証コードの交換に失敗しました:', errorInfo)
+
+    // code はメール確認の完了後にしか発行されない。別の端末・ブラウザで開いた場合などは
+    // code_verifier が一致せず 4xx になるが、確認自体は済んでいるのでログインへ案内する。
+    const { status } = errorInfo
+    if (status !== undefined && status >= 400 && status < 500 && status !== 429) {
+      return NextResponse.redirect(`${baseUrl}/login?notice=email-confirmed`)
+    }
+    return NextResponse.redirect(`${baseUrl}/auth/auth-code-error`)
   }
 
-  return NextResponse.redirect(`${origin}/auth/auth-code-error`)
+  if (searchParams.get('error_code') === 'otp_expired') {
+    return NextResponse.redirect(`${baseUrl}/auth/auth-code-error?reason=link-expired`)
+  }
+  return NextResponse.redirect(`${baseUrl}/auth/auth-code-error`)
 }

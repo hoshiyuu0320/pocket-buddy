@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import Link from "next/link"
 import { supabase } from '@/lib/supabase';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { CheckCircle2 } from 'lucide-react';
 import DevLoginButton from '@/components/auth/DevLoginButton';
 import { GOOGLE_LOGIN_FAILED_MESSAGE, LOGIN_FAILED_MESSAGE, isInvalidCredentialsError, mapLoginError } from '@/lib/auth/loginError';
 
@@ -19,6 +20,24 @@ const inputClassName = (hasError: boolean) =>
             ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/10"
             : "border-[#E2E8F0] focus:border-[#14B8A6] focus:ring-[#14B8A6]/10"
     }`
+
+/** メール確認後の遷移（?notice=email-confirmed）でのみ固定文言を表示する */
+function EmailConfirmedNotice() {
+    const searchParams = useSearchParams()
+    if (searchParams.get('notice') !== 'email-confirmed') return null
+
+    return (
+        <div
+            role="status"
+            className="flex items-start gap-2 mb-6 p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md"
+        >
+            <CheckCircle2 className="w-5 h-5 text-[#14B8A6] shrink-0" aria-hidden="true" />
+            <p className="text-sm text-[#0F172A] leading-relaxed">
+                メールアドレスの確認が完了しました。登録したメールアドレスとパスワードでログインしてください
+            </p>
+        </div>
+    )
+}
 
 export default function LoginPage() {
     const [password, setPassword] = useState("")
@@ -95,6 +114,10 @@ export default function LoginPage() {
                 <div className="bg-white border border-[#E2E8F0] rounded-md p-8">
                     <h1 className="text-[#0F172A] text-xl font-bold mb-2">おかえりなさい</h1>
                     <p className="text-[#475569] text-sm mb-8">アカウントにサインインしてください</p>
+
+                    <Suspense fallback={null}>
+                        <EmailConfirmedNotice />
+                    </Suspense>
 
                     <form onSubmit={handleLogin} className="space-y-5">
                         {/* Email */}
