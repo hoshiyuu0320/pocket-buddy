@@ -46,7 +46,7 @@ SUPABASE_DB_CONTAINER=supabase_db_<project_id> bash supabase/tests/run_all.sh
 - 試験は `BEGIN;` と `ROLLBACK;` の間に書きます。試験データもその中で作り、コミットしません
 - 期待と違えば `RAISE EXCEPTION 'FAIL: ...'` で止めます。`ON_ERROR_STOP=1` で流すので、そこで終わります
 - すべて通ったら、最後に `PASSED` を含む行を出します（例: `\echo 'ALL PAYMENTS RLS TESTS PASSED'`）。その後ろには何も出しません
-- seed のデータに頼りません。ローカルのスタックには `Seed.sql` のデータが入っていることがあり、CI には無いので、件数などは自分の試験データに絞って確かめます
+- seed のデータに頼りません。ローカルのスタックには `seed.sql` のデータが入っていることがあり、CI には無いので、件数などは自分の試験データに絞って確かめます
 - 手本は `device_tokens_rls_test.sql`・`payments_rls_test.sql`（RLS）などです
 
 public に表を足したら、`rls_baseline_test.sql` にもその表を足します（足さないと、このテストが落ちます）。詳しい決まりは `rls_baseline_test.sql` の先頭のコメントにあります。
