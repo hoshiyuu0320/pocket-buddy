@@ -733,6 +733,13 @@
   - リリース前に Supabase 側で必要: Redirect URLs に `https://pocket-buddy.app/reset-password` を追加、Site URL を `https://pocket-buddy.app` に更新、再設定メールの件名・本文を Pocket Buddy 表記に
   - 確認: Web は tsc 0 件・lint 0 エラー・vitest 713 件 PASS、ヘッドレス Chrome で導線・入力チェック・期限切れ・再設定フォームの表示を確認。Mobile は analyze に新しい指摘なし・`flutter test` 2437 件 PASS、iOS シミュレータで live テストを動かし画面を確認
 
+- [ ] **8.14 登録確認メールのリンクが 404 になる** — 🚧 実装済み（fix/signup-confirm-404、未マージ）。Web のみ（DB・Supabase 設定の変更は無い）
+  - 事実: 確認リンクは PKCE の `/auth/callback?code=`。`exchangeCodeForSession` に失敗すると、存在しない `/auth/auth-code-error` に飛んでいた。登録画面には送信中の表示が無く、Supabase の英語のエラーをそのまま出していた
+  - 直し方:
+    - `/auth/callback`: 交換できればこれまでどおりダッシュボードへ。4xx（別の端末で開いた等。メール確認は済んでいる）は `/login?notice=email-confirmed`、期限切れ・その他は新設の `/auth/auth-code-error` へ
+    - `/signup`: 送信中はボタンを無効にし、成功したら確認メールの案内に切り替える。エラーは日本語にする（`src/lib/auth/signupError.ts`・`signUpTrainer.ts`）
+  - 確認: vitest 1062 件 PASS（新規 50 件）・tsc 0 件・lint 0 エラー・build 成功。PKCE を検証するモックの Supabase とヘッドレス Chrome で、同じブラウザ・別の端末・レート制限の後・期限切れを確認。本番の実メールでは未確認
+
 ## フェーズ9: トレーナー介入機能
 
 **目的**: 「データが見られる」から「見に行くきっかけがある」へ。トレーナー価値の核

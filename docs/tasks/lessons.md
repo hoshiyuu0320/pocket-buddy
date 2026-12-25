@@ -1156,3 +1156,12 @@
 
 ### worktree で node_modules を本体の symlink にすると、next lint がプラグインを見つけられない
 - pnpm は eslint のプラグインを持ち上げないので、symlink 先から解決できない。`NODE_PATH=$PWD/node_modules/.pnpm/node_modules next lint` で動く
+
+## 登録確認リンクの 404（2026-12-25）で得た知見
+
+### PKCE の signUp は、失敗した再送信でも前の確認リンクを使えなくする
+- auth-js（2.69.1）の `signUp` は、リクエストの前に code_verifier の cookie を上書きする。2回目がレート制限（429）で失敗しても、1通目のリンクは同じブラウザで `bad_code_verifier` になる。別の端末で開いた場合も交換できない
+- `/auth/callback` に `code` が付いて戻った時点でメール確認は済んでいる。交換の失敗をエラー画面にせず、ログインへ案内する
+
+### `next start` をローカルの http で動かすと `/auth/callback` の後が https になる
+- `next start` 自身が `x-forwarded-host` を付けるため、本番用の分岐で `https://localhost` に飛ぶ。遷移の確認は `next dev` で行う
