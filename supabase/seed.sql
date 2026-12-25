@@ -1,8 +1,11 @@
 -- =============================================
 -- Pocket Buddy Seed Data
 -- =============================================
--- このファイルは supabase db reset 時に自動的に実行されます
--- 実行順序: schema.sql → seed.sql
+-- このファイルは次のときに自動で実行されます（本番には流れません）
+--   - ローカル: 初回の supabase start / supabase db reset
+--   - Supabase のブランチ（PR 用のプレビュー環境）が作られたとき
+-- 実行順序: supabase/migrations/*.sql（ファイル名の昇順）→ supabase/seed.sql
+-- ファイル名は小文字の seed.sql にすること（CLI の既定のパス。大文字だと Linux では読まれない）
 
 -- =============================================
 -- 1. トレーナーのプロフィール作成
@@ -34,7 +37,7 @@ INSERT INTO auth.users (
   '00000000-0000-0000-0000-000000000000',
   'authenticated',
   'authenticated',
-  'yamada@fitconnect.jp',
+  'yamada@example.com',
   -- パスワード password123 のbcryptハッシュ（正しいハッシュ）
   '$2b$10$fCroF9xXzza.6/SE1XV9auuIjOUqY4bmEPl4PuogUY6oPnk/T2l7q',
   NOW(),
@@ -66,7 +69,7 @@ INSERT INTO auth.identities (
   '11111111-1111-1111-1111-111111111111',
   jsonb_build_object(
     'sub', '11111111-1111-1111-1111-111111111111',
-    'email', 'yamada@fitconnect.jp'
+    'email', 'yamada@example.com'
   ),
   'email',
   NOW(),
@@ -77,7 +80,7 @@ INSERT INTO auth.identities (
 -- トレーナーのプロフィール
 -- 2026-07-10 修復: profiles は 20260131000001 で trainers へ移行・DROP されたため trainers へ INSERT
 INSERT INTO public.trainers (id, name, email) VALUES
-  ('11111111-1111-1111-1111-111111111111', '山田太郎', 'yamada@fitconnect.jp');
+  ('11111111-1111-1111-1111-111111111111', '山田太郎', 'yamada@example.com');
 
 -- =============================================
 -- 1.5 クライアント用の認証ユーザー作成
@@ -107,7 +110,7 @@ INSERT INTO auth.users (
   '00000000-0000-0000-0000-000000000000',
   'authenticated',
   'authenticated',
-  'sato@test.com',
+  'sato@example.com',
   -- パスワード password123 のbcryptハッシュ
   '$2b$10$fCroF9xXzza.6/SE1XV9auuIjOUqY4bmEPl4PuogUY6oPnk/T2l7q',
   NOW(),
@@ -139,7 +142,7 @@ INSERT INTO auth.identities (
   '22222222-2222-2222-2222-222222222222',
   jsonb_build_object(
     'sub', '22222222-2222-2222-2222-222222222222',
-    'email', 'sato@test.com'
+    'email', 'sato@example.com'
   ),
   'email',
   NOW(),
@@ -496,8 +499,8 @@ INSERT INTO public.tickets (
 -- Seed data insertion completed successfully!
 --
 -- 作成されたデータ:
--- - トレーナー: 1名（山田太郎） - yamada@fitconnect.jp / password123
--- - クライアント: 1名（佐藤花子） - sato@test.com / password123
+-- - トレーナー: 1名（山田太郎） - yamada@example.com / password123
+-- - クライアント: 1名（佐藤花子） - sato@example.com / password123
 -- - 食事記録: 10件（3日間分）
 -- - 体重記録: 4件（初回 + 3日間分）
 -- - 運動記録: 6件（3日間分：有酸素3回、筋トレ3回）
@@ -506,5 +509,5 @@ INSERT INTO public.tickets (
 -- - チケット: 1件
 --
 -- ログイン情報:
--- [トレーナー] yamada@fitconnect.jp / password123
--- [クライアント] sato@test.com / password123
+-- [トレーナー] yamada@example.com / password123
+-- [クライアント] sato@example.com / password123
