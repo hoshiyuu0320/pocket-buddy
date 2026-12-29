@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedUser } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { getStripe, isBillingConfigured } from '@/lib/billing/stripe'
+import {
+  getStripe,
+  isBillingAllowedFor,
+  isBillingConfigured,
+} from '@/lib/billing/stripe'
 
 /**
  * リダイレクト先のベース URL を解決する。
@@ -32,6 +36,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'BILLING_NOT_CONFIGURED' },
         { status: 503 }
+      )
+    }
+
+    // テストモード中は許可リストのユーザーのみ（判定は認証側の user.email で行う）
+    if (!isBillingAllowedFor(user.email)) {
+      return NextResponse.json(
+        { error: 'BILLING_TEST_MODE_RESTRICTED' },
+        { status: 403 }
       )
     }
 

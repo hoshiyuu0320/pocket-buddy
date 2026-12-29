@@ -534,6 +534,8 @@
     - DBトリガー enforce_client_limit + Web招待モーダルの誘導UI + Mobile登録エラーハンドリング（2026/07/12、PR: feature/plan-limits-enforcement）
   - [x] AIクォータ新値への書き換え（10回/顧客/日 + 100回/顧客/月 + Free 月30回プール、超過時テキストのみ）【PR2スコープ】
     - 10回/顧客/日 + 100回/顧客/月（超過時テキストのみ）+ Free月30回プール。Freeにも AI お試し開放、Mobile の AI ボタンゲートも開放（2026/07/12、同PR）
+  - [x] テストモード中の課金操作を許可リストに限定（本番サイトで `sk_test_` を使う間のガード）
+    - `BILLING_TEST_ALLOWLIST` のメール（Supabase Auth の `user.email` で判定）以外は checkout / portal を 403、status は `billingConfigured: false`。`sk_live_` では自動的に無効（2026/12/29、ブランチ `feature/billing-test-mode-guard`）
   - [ ] 特商法ページの価格記入（提供開始時）【PR2スコープ】
 - [x] **6.4 LP + 料金ページ**（cat3 3-A = 既存フェーズ4 を包含。フェーズ4のタスクリストで管理）— フェーズ4として実装済み（2026/07/12）
 - [ ] **6.5 支払記録・未払い管理**（cat3 2-A、チケット/月契約と金銭の接続。Stripe Connect 決済代行 cat3 2-B はバックログ）
