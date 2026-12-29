@@ -523,7 +523,7 @@
     - 実装済み・実機ログイン確認済み（2026/07/11、PR #68）
   - [ ] （関連）データエクスポート（個情法の開示請求対応）の方針決定
 - [ ] **6.3 Stripe SaaS 課金**（cat3 1-A、トレーナーサブスク）
-  - 価格確定（2026-07-12）: Free ¥0（顧客3人・AI月30回プール）/ Pro ¥2,980税込（〜10人）/ Business ¥6,980税込（〜30人）。14日Proトライアル（クレカ無し）・月額のみ・税込表示。レートリミット 10回/顧客/日 + 100回/顧客/月（超過時テキストのみ）。詳細: docs/tasks/2026-07-11-pro-pricing-proposal.md §8
+  - 価格確定（2026-07-12、2026-12-29に改定）: Free ¥0（顧客3人・AI月30回プール）/ Pro ¥1,980税込（〜10人）/ Business ¥4,980税込（〜30人）。14日Proトライアル（クレカ無し）・月額のみ・税込表示。レートリミット 10回/顧客/日 + 100回/顧客/月（超過時テキストのみ）。詳細: docs/tasks/2026-07-11-pro-pricing-proposal.md §8
   - [x] Stripe Checkout + Customer Portal + webhook（`subscription_plan` 自動更新）
     - PR: `feature/stripe-billing-core`（API Routes: checkout / portal / status / webhook 署名検証）。14日トライアルは DB 管理（`trial_ends_at`、Stripe 非関与）、`trainer_billing` テーブル新設、`subscription_plan` のクライアント改ざん穴もカラム権限で封鎖（2026/07/12）。テスト・本番切替はオーナーの Stripe セットアップ待ち（手順書: docs/tasks/2026-07-12-stripe-setup-guide.md）
   - [ ] Pro 降格時のモバイル側挙動の設計（AI機能・Pro データの扱い。横断レビュー1-8節）

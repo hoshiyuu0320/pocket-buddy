@@ -13,13 +13,13 @@ describe('PLANS / TRIAL_DAYS', () => {
     expect(PLANS.free).toMatchObject({ id: 'free', priceJpy: 0, maxClients: 3 })
     expect(PLANS.pro).toMatchObject({
       id: 'pro',
-      priceJpy: 2980,
+      priceJpy: 1980,
       maxClients: 10,
       recommended: true,
     })
     expect(PLANS.business).toMatchObject({
       id: 'business',
-      priceJpy: 6980,
+      priceJpy: 4980,
       maxClients: 30,
     })
   })
