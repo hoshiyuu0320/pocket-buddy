@@ -202,13 +202,39 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
 本番アカウント有効化（手順1の申請完了）後、公開前に以下を行います。
 詳細チェックリストは価格提案書 **§6 Phase 2** を参照（本手順書では要点のみ）。
 
-- [ ] **本番モードで Product/Price を再作成**する（手順2と同内容。テストモードの設定は本番にコピーされない）
-- [ ] `STRIPE_SECRET_KEY` を `sk_live_...` に、`STRIPE_PRICE_PRO` / `STRIPE_PRICE_BUSINESS` を
-  本番の Price ID に差し替える（Vercel）
-  - `sk_live_` に切り替えると、テストモードの許可リストによる制限は自動的に外れ、全員が課金操作できるようになる。
-    `BILLING_TEST_ALLOWLIST` は無視されるので消してよい
-- [ ] **本番モードで webhook エンドポイントを再設定**し（手順5-2と同内容）、新しい `whsec_` に差し替える
-- [ ] **特商法ページ（/tokushoho）に確定価格・支払時期/方法・解約条件を記入**する（公開の前提条件）
+### 7-1. 本番側の準備（Stripe ダッシュボード・本番モード）
+
+- [ ] **本番モードで Product/Price を再作成**し（手順2と同内容。テストモードの設定は本番にコピーされない）、
+  本番の Price ID を控える
+- [ ] **本番モードで webhook エンドポイントを再設定**し（手順5-2と同内容）、新しい `whsec_` を控える
 - [ ] Customer Portal を本番モードでも有効化する（手順3と同内容。設定はモードごとに独立）
+
+### 7-2. テスト契約の後始末とキーの差し替え（必ずこの順番で行う）
+
+テスト契約を残したまま本番キーに切り替えると、テストの解約が webhook で反映されなくなり、
+有料プランのままのアカウントが残ります。**1〜3 はテストモードのキーのまま**行ってください。
+
+1. Stripe ダッシュボード（サンドボックス）で、テスト契約を**すべて即時キャンセル**する
+   （「期間終了時にキャンセル」ではプランがすぐに戻らない）
+2. webhook でプランが戻ったことを Supabase で確認する
+   - `trainers.subscription_plan` が `free`
+   - `trainer_billing.subscription_status` が `canceled`
+3. `trainer_billing` から、テストで作られた行を削除する
+   - テストの顧客ID（`stripe_customer_id`）は本番モードに存在せず、残すとそのアカウントの checkout が失敗するため
+   - 決済を完了せず Checkout を開いただけのアカウントにも行ができるので、あわせて削除する
+4. Vercel の環境変数を本番の値に差し替え、**再デプロイ**する
+   - `STRIPE_SECRET_KEY` → `sk_live_...`
+   - `STRIPE_PRICE_PRO` / `STRIPE_PRICE_BUSINESS` → 7-1 で控えた本番の Price ID
+   - `STRIPE_WEBHOOK_SECRET` → 7-1 で控えた本番の `whsec_`
+   - `BILLING_TEST_ALLOWLIST` は残しても、`sk_live_` になった時点で許可リストの制限は自動的に外れ、
+     全員が課金操作できるようになる。不要なら削除してよい
+
+- [ ] テスト契約をすべて即時キャンセルし、プランが `free` に戻ったことを確認した
+- [ ] `trainer_billing` のテスト行を削除した
+- [ ] Vercel の環境変数を本番の値に差し替え、再デプロイした
+
+### 7-3. 公開前のその他の確認
+
+- [ ] **特商法ページ（/tokushoho）に確定価格・支払時期/方法・解約条件を記入**する（公開の前提条件）
 - [ ] そのほか §6 Phase 2 の残項目（規約への課金条項反映、領収書メール設定、webhook 失敗監視、
   Mobile 側で価格・購入導線に言及しない建付けの維持）を確認する
