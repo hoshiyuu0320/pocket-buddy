@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAuthenticatedUser } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { isBillingConfigured } from '@/lib/billing/stripe'
+import { isBillingAllowedFor } from '@/lib/billing/stripe'
 import { getEffectivePlan, type PlanId } from '@/lib/billing/plans'
 
 /** DB の text 値を PlanId に安全に変換する（不正値は 'free' 扱い） */
@@ -58,7 +58,7 @@ export async function GET() {
     const effective = getEffectivePlan(plan, trialEndsAt)
 
     return NextResponse.json({
-      billingConfigured: isBillingConfigured(),
+      billingConfigured: isBillingAllowedFor(user.email),
       plan,
       effectivePlan: effective.plan,
       isTrial: effective.isTrial,

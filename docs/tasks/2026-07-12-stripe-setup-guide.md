@@ -87,7 +87,7 @@
 
 ## 4. 環境変数の設定（.env.local と Vercel の両方）
 
-必要な環境変数は次の4つです。**ローカル（`pocket-buddy-studio/.env.local`）と Vercel の両方**に設定します。
+必要な環境変数は次の5つです（`BILLING_TEST_ALLOWLIST` はテストモードの間だけ必要）。**ローカル（`pocket-buddy-studio/.env.local`）と Vercel の両方**に設定します。
 
 ### 4-1. `.env.local` への追記（雛形）
 
@@ -99,7 +99,14 @@ STRIPE_SECRET_KEY=sk_test_xxxxxxxxxxxx      # ダッシュボード → 開発�
 STRIPE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxx    # 手順5-1（stripe listen）で取得した値
 STRIPE_PRICE_PRO=price_xxxxxxxxxxxx         # 手順2-1で控えた Pro の Price ID
 STRIPE_PRICE_BUSINESS=price_xxxxxxxxxxxx    # 手順2-2で控えた Business の Price ID
+BILLING_TEST_ALLOWLIST=you@example.com      # テストモードで課金操作を許可するログイン用メールアドレス
 ```
+
+> ⚠️ **テストモード（`sk_test_`）では `BILLING_TEST_ALLOWLIST` に自分のログイン用メールアドレスを必ず設定すること。**
+> - テストカードで誰でも有料プランにできてしまうのを防ぐため、リストの人だけが課金操作できる
+> - カンマ区切りで複数指定できる（例: `you@example.com,tester@example.com`）
+> - 未設定だと**自分も含め誰も課金操作できず**、画面は「決済機能は現在準備中です」になる
+> - 判定は**ログイン（Supabase Auth）のメールアドレス**で行う（プロフィールのメールアドレスではない）
 
 > ⚠️ **キーの値は絶対にこのリポジトリにコミットしないこと。**
 > - `.env*` は `.gitignore` 済みだが、別ファイル・ドキュメント・チャットへの貼り付けも禁止
@@ -109,13 +116,14 @@ STRIPE_PRICE_BUSINESS=price_xxxxxxxxxxxx    # 手順2-2で控えた Business の
 ### 4-2. Vercel への設定
 
 1. Vercel ダッシュボード → プロジェクト **pocket-buddy** → **Settings** → **Environment Variables**
-2. 上記4変数を1件ずつ登録する（対象環境は Production。Preview でもテスト決済を試すなら Preview にも）
+2. 上記5変数を1件ずつ登録する（対象環境は Production。Preview でもテスト決済を試すなら Preview にも）
    - `STRIPE_WEBHOOK_SECRET` には手順5-2（本番用エンドポイント）で取得する `whsec_` を入れる。
      手順5-2 完了後に設定でよい
+   - `BILLING_TEST_ALLOWLIST` は後から変更した場合も再デプロイが必要
 3. 環境変数はビルド時に読み込まれるため、**設定後に再デプロイ**して反映する
 
-- [ ] `.env.local` に4変数を追記した
-- [ ] Vercel に4変数を登録し、再デプロイした
+- [ ] `.env.local` に5変数を追記した（`BILLING_TEST_ALLOWLIST` は自分のログイン用メールアドレス）
+- [ ] Vercel に5変数を登録し、再デプロイした
 
 ---
 
@@ -171,6 +179,8 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
 開発サーバー + `stripe listen` を起動した状態で、以下を順に確認します。
 テストカードは **`4242 4242 4242 4242`**（有効期限: 未来の任意の年月、CVC: 任意の3桁、名前・住所: 任意）。
 
+**前提**: 確認に使うアカウントのログイン用メールアドレスが `BILLING_TEST_ALLOWLIST` に入っていること（手順4）。
+
 - [ ] **アップグレード**: `/settings/billing` から Pro を選択 → Stripe Checkout に遷移し、
   テストカードで決済が完了する
 - [ ] **表示変化**: 決済完了後、`/settings/billing` の表示が Free → **Pro に変わる**
@@ -181,6 +191,8 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
 - [ ] **プロモーションコード**: ダッシュボード → 商品カタログ → **クーポン**でクーポンを作成し
   プロモーションコードを発行 → Checkout 画面に**コード入力欄が表示され、適用で割引される**
   （`allow_promotion_codes` は Checkout 実装側で有効化済み）
+- [ ] **許可リスト外の制限**: `BILLING_TEST_ALLOWLIST` に入っていないアカウントでログインすると、
+  `/settings/billing` に「決済機能は現在準備中です」と表示され、アップグレードボタン（「このプランにする」）が押せない
 - [ ] （任意）Business へのアップグレード / Pro⇄Business の切替も同様に確認する
 
 ---
@@ -193,6 +205,8 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
 - [ ] **本番モードで Product/Price を再作成**する（手順2と同内容。テストモードの設定は本番にコピーされない）
 - [ ] `STRIPE_SECRET_KEY` を `sk_live_...` に、`STRIPE_PRICE_PRO` / `STRIPE_PRICE_BUSINESS` を
   本番の Price ID に差し替える（Vercel）
+  - `sk_live_` に切り替えると、テストモードの許可リストによる制限は自動的に外れ、全員が課金操作できるようになる。
+    `BILLING_TEST_ALLOWLIST` は無視されるので消してよい
 - [ ] **本番モードで webhook エンドポイントを再設定**し（手順5-2と同内容）、新しい `whsec_` に差し替える
 - [ ] **特商法ページ（/tokushoho）に確定価格・支払時期/方法・解約条件を記入**する（公開の前提条件）
 - [ ] Customer Portal を本番モードでも有効化する（手順3と同内容。設定はモードごとに独立）

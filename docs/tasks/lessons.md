@@ -1165,3 +1165,9 @@
 
 ### `next start` をローカルの http で動かすと `/auth/callback` の後が https になる
 - `next start` 自身が `x-forwarded-host` を付けるため、本番用の分岐で `https://localhost` に飛ぶ。遷移の確認は `next dev` で行う
+
+## Stripe テストモードの許可リスト（2026-12-29）で得た知見
+
+### 権限・許可の判定に `trainers.email` を使わない
+- `trainers.email` は本人がクライアントから UPDATE できる列（`20260712000000_add_billing_foundation.sql` の GRANT）。許可リストの判定に使うと、書き換えるだけで通れてしまう
+- 認証側の `user.email`（サーバーで `getAuthenticatedUser()` から取る）を使う。`trainers.email` は表示や連絡先の用途に限る
