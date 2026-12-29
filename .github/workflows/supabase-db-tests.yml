@@ -47,7 +47,7 @@ jobs:
         with:
           version: '2.120.0'
 
-      # ローカル用のテストデータ（supabase/Seed.sql）を入れず、migration だけの DB で流す。
+      # ローカル用のテストデータ（supabase/seed.sql）を入れず、migration だけの DB で流す。
       # 書き換えるのは CI の作業ディレクトリの config.toml だけ（リポジトリには戻らない）
       - name: seed を止める
         run: |

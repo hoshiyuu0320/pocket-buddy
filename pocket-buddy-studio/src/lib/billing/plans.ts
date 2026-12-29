@@ -26,14 +26,14 @@ export const PLANS: Record<PlanId, PlanDef> = {
   pro: {
     id: 'pro',
     label: 'Pro',
-    priceJpy: 2980,
+    priceJpy: 1980,
     maxClients: 10,
     recommended: true,
   },
   business: {
     id: 'business',
     label: 'Business',
-    priceJpy: 6980,
+    priceJpy: 4980,
     maxClients: 30,
   },
 }

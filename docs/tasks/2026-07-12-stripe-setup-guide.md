@@ -14,8 +14,8 @@
 | プラン | 月額（税込） | 顧客数上限 | Stripe Price |
 | --- | --- | --- | --- |
 | Free | ¥0 | 3人 | 作成不要（DB管理のみ） |
-| Pro | ¥2,980 | 10人 | 要作成 → `STRIPE_PRICE_PRO` |
-| Business | ¥6,980 | 30人 | 要作成 → `STRIPE_PRICE_BUSINESS` |
+| Pro | ¥1,980 | 10人 | サンドボックス作成済み（2026-12-29） `price_1UrsfzQs4ElJHzpwzfSOhNdN` → `STRIPE_PRICE_PRO` |
+| Business | ¥4,980 | 30人 | サンドボックス作成済み（2026-12-29） `price_1UrsoQQs4ElJHzpwZxsDUia0` → `STRIPE_PRICE_BUSINESS` |
 
 > 14日 Pro トライアルは **DB 管理（`trial_ends_at`）で Stripe 非関与**のため、
 > Stripe 側にトライアル設定を入れる必要はありません（入れないこと）。
@@ -47,9 +47,9 @@
 ### 2-1. Pro プラン
 
 1. ダッシュボード → **商品カタログ**（Product catalog）→ **商品を追加**
-2. 商品名: `FIT-CONNECT Pro`（説明は任意。例:「顧客10人まで・AI食事解析込み」）
+2. 商品名: `Pocket Buddy Studio Pro`（説明は任意。例:「顧客10人まで・AI食事解析込み」）
 3. 料金（Price）の設定:
-   - 金額: **2,980**、通貨: **JPY**
+   - 金額: **1,980**、通貨: **JPY**
    - 課金体系: **継続（recurring）・月次（Monthly）**
 4. **税の設定（重要）**: 料金設定内の「税の処理（Tax behavior）」を **「内税（税込価格 / inclusive）」** に設定する
    - 項目が見当たらない場合は料金欄の「詳細オプション」（その他のオプション）を展開すると表示される
@@ -59,12 +59,12 @@
 
 ### 2-2. Business プラン
 
-1. 同様に **商品を追加** → 商品名: `FIT-CONNECT Business`
-2. 金額: **6,980**、通貨: **JPY**、**月次 recurring**、税の処理: **内税（inclusive）**
+1. 同様に **商品を追加** → 商品名: `Pocket Buddy Studio Business`
+2. 金額: **4,980**、通貨: **JPY**、**月次 recurring**、税の処理: **内税（inclusive）**
 3. **API ID（`price_...`）を控える** → 手順4の `STRIPE_PRICE_BUSINESS` に使用
 
-- [ ] Pro（¥2,980・JPY・月次・内税）を作成し `price_...` を控えた
-- [ ] Business（¥6,980・JPY・月次・内税）を作成し `price_...` を控えた
+- [x] Pro（¥1,980・JPY・月次・内税）を作成し `price_1UrsfzQs4ElJHzpwzfSOhNdN` を控えた（2026-12-29、サンドボックス）
+- [x] Business（¥4,980・JPY・月次・内税）を作成し `price_1UrsoQQs4ElJHzpwZxsDUia0` を控えた（2026-12-29、サンドボックス）
 
 > Free プランは Stripe に作成しない（¥0 プランは DB の `subscription_plan` のみで管理）。
 
@@ -87,11 +87,11 @@
 
 ## 4. 環境変数の設定（.env.local と Vercel の両方）
 
-必要な環境変数は次の4つです。**ローカル（`fit-connect/.env.local`）と Vercel の両方**に設定します。
+必要な環境変数は次の4つです。**ローカル（`pocket-buddy-studio/.env.local`）と Vercel の両方**に設定します。
 
 ### 4-1. `.env.local` への追記（雛形）
 
-`fit-connect/.env.local` に以下を追記します（値は自分の環境のものに置き換え）:
+`pocket-buddy-studio/.env.local` に以下を追記します（値は自分の環境のものに置き換え）:
 
 ```bash
 # Stripe（テストモード）
@@ -108,7 +108,7 @@ STRIPE_PRICE_BUSINESS=price_xxxxxxxxxxxx    # 手順2-2で控えた Business の
 
 ### 4-2. Vercel への設定
 
-1. Vercel ダッシュボード → プロジェクト **fit-connect** → **Settings** → **Environment Variables**
+1. Vercel ダッシュボード → プロジェクト **pocket-buddy** → **Settings** → **Environment Variables**
 2. 上記4変数を1件ずつ登録する（対象環境は Production。Preview でもテスト決済を試すなら Preview にも）
    - `STRIPE_WEBHOOK_SECRET` には手順5-2（本番用エンドポイント）で取得する `whsec_` を入れる。
      手順5-2 完了後に設定でよい
