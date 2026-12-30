@@ -33,4 +33,34 @@ void main() {
       }
     });
   });
+
+  group('healthAppName', () {
+    test('iOS は「ヘルスケア」', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      expect(healthAppName(), 'ヘルスケア');
+    });
+
+    test('Android は「Health Connect」', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      expect(healthAppName(), 'Health Connect');
+    });
+
+    test('iOS・Android 以外（macOS など）は「ヘルスケア」', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      for (final platform in [
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+        TargetPlatform.fuchsia,
+      ]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(healthAppName(), 'ヘルスケア', reason: '$platform');
+      }
+    });
+  });
 }
