@@ -139,10 +139,12 @@ void main() {
         // 見出しとマスターの行で同じ文言が 2 回
         expect(find.text('ヘルスケア連携'), findsNWidgets(2));
         expect(
-          find.text(
-              'お使いの端末のヘルスケア（iOS: ヘルスケア / Android: Health Connect）からデータを取得'),
+          find.text('お使いの端末のヘルスケアからデータを取得'),
           findsOneWidget,
         );
+        // iOS の画面に他 OS の名前を出さない（App Store Guideline 2.3.10）
+        expect(find.textContaining('Android'), findsNothing);
+        expect(find.textContaining('Health Connect'), findsNothing);
         expect(find.text('データソース'), findsOneWidget);
         expect(find.text('体重'), findsOneWidget);
         expect(find.text('読み取りのみ'), findsOneWidget);
@@ -170,6 +172,10 @@ void main() {
       await withPlatform(TargetPlatform.android, () async {
         await pumpScreen(tester, _connected());
 
+        expect(
+          find.text('お使いの端末のHealth Connectからデータを取得'),
+          findsOneWidget,
+        );
         expect(find.text('Health Connect から睡眠データを取得'), findsOneWidget);
         expect(
           find.text('手動入力の体重記録がある日はHealth Connectからの取り込みをスキップします'),

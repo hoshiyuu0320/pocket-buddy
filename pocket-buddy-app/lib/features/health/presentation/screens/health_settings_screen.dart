@@ -209,8 +209,7 @@ class _HealthSettingsContent extends StatelessWidget {
             FcListRow.toggle(
               icon: LucideIcons.heartPulse,
               title: 'ヘルスケア連携',
-              caption:
-                  'お使いの端末のヘルスケア（iOS: ヘルスケア / Android: Health Connect）からデータを取得',
+              caption: 'お使いの端末の${healthAppName()}からデータを取得',
               value: settings.isEnabled,
               onChanged: onMasterChanged,
             ),
