@@ -17,6 +17,7 @@ import { getTickets } from '@/lib/supabase/getTickets';
 import { consumeTicketSession } from '@/lib/supabase/completeSession';
 import { Session } from '@/lib/supabase/getSessions';
 import { isNoteLinkableSession } from '@/lib/sessions/noteLinkOptions';
+import { isSessionOverlapError, sessionOverlapMessage } from '@/lib/sessions/sessionOverlap';
 import { supabase } from '@/lib/supabase';
 import { Ticket } from '@/types/client';
 import { SESSION_TYPE_OPTIONS } from '@/types/session';
@@ -349,6 +350,7 @@ export default function SessionModal({ isOpen, onClose, selectedDate, session, o
             }
         } catch (error) {
             console.error('Failed to save session', error);
+            alert(isSessionOverlapError(error) ? sessionOverlapMessage(error) : '保存に失敗しました');
         } finally {
             setIsLoading(false);
         }

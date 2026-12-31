@@ -1171,3 +1171,12 @@
 ### 権限・許可の判定に `trainers.email` を使わない
 - `trainers.email` は本人がクライアントから UPDATE できる列（`20260712000000_add_billing_foundation.sql` の GRANT）。許可リストの判定に使うと、書き換えるだけで通れてしまう
 - 認証側の `user.email`（サーバーで `getAuthenticatedUser()` から取る）を使う。`trainers.email` は表示や連絡先の用途に限る
+
+## クライアント予約の RPC（#151、2026-12-31）で得た知見
+
+### 行をまたぐ検証のトリガーは SECURITY INVOKER にする
+- RLS の `WITH CHECK` は BEFORE トリガーの後に評価される。トリガーを DEFINER にすると、他人の `trainer_id` で INSERT したときのエラーの違い（`SESSION_OVERLAP` か RLS の拒否か）で、他人の予定の有無を探れてしまう
+
+### sessions を入れるテスト・seed は、同じトレーナーの時刻を重ねない
+- `scheduled` / `confirmed` が重なると `SESSION_OVERLAP` になる。境界の時刻そのものを試すテストだけ、試験データを入れる間トリガーを止める（`session_reminder_test.sql`）
+- 複数の行を1つの UPDATE でまとめてずらすと、まだ動いていない行と重なって拒否されることがある。一括移動を作るときは注意する

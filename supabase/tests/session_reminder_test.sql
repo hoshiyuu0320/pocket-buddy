@@ -95,6 +95,9 @@ INSERT INTO public.clients (client_id, name, trainer_id) VALUES
   ('cccccccc-0913-0000-0000-00000000000c', 'リマインダーテスト顧客D',
    'aaaaaaaa-0913-0000-0000-00000000000a');
 
+-- 日付の境界の時刻をそのまま使うとセッションどうしが重なるので、試験データを入れる間だけ
+-- 重なり検証（20261231000000）を止める
+ALTER TABLE public.sessions DISABLE TRIGGER enforce_session_no_overlap;
 INSERT INTO public.sessions (
   id, trainer_id, client_id, session_date, duration_minutes, status, session_type
 ) VALUES
@@ -131,6 +134,7 @@ INSERT INTO public.sessions (
    'aaaaaaaa-0913-0000-0000-00000000000a', 'bbbbbbbb-0913-0000-0000-00000000000b',
    ((now() AT TIME ZONE 'Asia/Tokyo')::date::timestamp + interval '12 hours') AT TIME ZONE 'Asia/Tokyo',
    60, 'scheduled', 'リマインダーテスト: JST 今日 12:00');
+ALTER TABLE public.sessions ENABLE TRIGGER enforce_session_no_overlap;
 
 -- -----------------------------------------------------------------------------
 -- ケース(a-1): JST 暦日の境界（service_role として実行 = Edge Function の RPC 相当）
