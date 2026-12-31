@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:pocket_buddy/core/providers/clock_provider.dart';
 import 'package:pocket_buddy/core/theme/app_spacing.dart';
 import 'package:pocket_buddy/core/theme/app_text_styles.dart';
 import 'package:pocket_buddy/core/theme/app_theme.dart';
 import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/booking/presentation/screens/booking_screen.dart';
 import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
 import 'package:pocket_buddy/features/client_notes/presentation/screens/client_note_detail_screen.dart';
 import 'package:pocket_buddy/features/sessions/models/session_model.dart';
+import 'package:pocket_buddy/features/sessions/presentation/screens/session_detail_screen.dart';
 import 'package:pocket_buddy/features/sessions/providers/sessions_provider.dart';
 import 'package:pocket_buddy/features/sessions/utils/session_formatting.dart';
 import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
@@ -47,6 +50,38 @@ class SessionsScreen extends ConsumerStatefulWidget {
 class _SessionsScreenState extends ConsumerState<SessionsScreen> {
   _SessionsTab _tab = _SessionsTab.upcoming;
 
+  /// この画面から別の画面を開いている間。連打で二重に push されるのを防ぐ
+  bool _isNavigating = false;
+
+  void _push(Widget screen) {
+    if (_isNavigating) return;
+    _isNavigating = true;
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => screen))
+        .whenComplete(() => _isNavigating = false);
+  }
+
+  /// 詳細からの相談は、詳細を閉じてからこの画面の [SessionsScreen.onConsult] に渡す
+  /// （この画面を閉じるのは、そのコールバックの責務）
+  void _openDetail(SessionModel session) {
+    final navigator = Navigator.of(context);
+    final consult = widget.onConsult;
+    var consumed = false;
+    _push(
+      SessionDetailScreen(
+        session: session,
+        onConsult: consult == null
+            ? null
+            : (draft) {
+                if (consumed) return;
+                consumed = true;
+                navigator.pop();
+                consult(draft);
+              },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isUpcoming = _tab == _SessionsTab.upcoming;
@@ -63,6 +98,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     return _SessionsScaffold(
       tab: _tab,
       onTabChanged: (tab) => setState(() => _tab = tab),
+      onBook: () => _push(const BookingScreen()),
       child: sessionsAsync.when(
         loading: () => const _SessionsLoading(),
         error: (error, stack) => _SessionsErrorState(
@@ -79,8 +115,10 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
           return _SessionsList(
             sessions: sessions,
             isUpcoming: isUpcoming,
+            now: ref.watch(clockProvider)(),
             trainerName: trainerName,
             onConsult: widget.onConsult,
+            onOpenDetail: _openDetail,
           );
         },
       ),
@@ -88,16 +126,18 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
   }
 }
 
-/// 画面の枠（戻る・見出し・今後/過去の切替）と、その下の内容。
+/// 画面の枠（戻る・見出し・予約する・今後/過去の切替）と、その下の内容。
 /// プレビューからも同じ実装を使えるよう Provider に依存させない
 class _SessionsScaffold extends StatelessWidget {
   final _SessionsTab tab;
   final ValueChanged<_SessionsTab> onTabChanged;
+  final VoidCallback onBook;
   final Widget child;
 
   const _SessionsScaffold({
     required this.tab,
     required this.onTabChanged,
+    required this.onBook,
     required this.child,
   });
 
@@ -121,6 +161,13 @@ class _SessionsScaffold extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               const FcPageHeading(title: 'セッション', bottomSpacing: 20),
+              FcButton.block(
+                label: '予約する',
+                icon: LucideIcons.calendarPlus,
+                iconPosition: FcIconPosition.start,
+                onPressed: onBook,
+              ),
+              const SizedBox(height: AppSpacing.cardGap),
               FcSegmentedControl<_SessionsTab>(
                 items: _tabItems,
                 selected: tab,
@@ -142,23 +189,29 @@ class _SessionsList extends StatelessWidget {
   final List<SessionModel> sessions;
   final bool isUpcoming;
 
+  /// 1フレームにつき1回だけ引いた現在時刻。全行で共有する
+  /// （行ごとに引き直すと日跨ぎで年表示がズレる）
+  final DateTime now;
+
   /// ノート詳細へ渡すトレーナー名（未取得なら null）
   final String? trainerName;
 
   final void Function(String draft)? onConsult;
 
+  /// 「詳細」（今後タブだけ）
+  final ValueChanged<SessionModel> onOpenDetail;
+
   const _SessionsList({
     required this.sessions,
     required this.isUpcoming,
+    required this.now,
     this.trainerName,
     this.onConsult,
+    required this.onOpenDetail,
   });
 
   @override
   Widget build(BuildContext context) {
-    // now は全行で共有する（行ごとに引き直すと日跨ぎで年表示がズレる）
-    final now = DateTime.now();
-
     // 「あとN日」は、今後のうち最初の「生きている予定」（＝次回）にだけ付ける
     final nextIndex = isUpcoming ? sessions.indexWhere((s) => !s.isClosed) : -1;
 
@@ -179,6 +232,8 @@ class _SessionsList extends StatelessWidget {
             // 「過去」は終わったセッション、キャンセル・完了は動かせないので相談導線を出さない
             onConsult:
                 isUpcoming && !sessions[index].isClosed ? onConsult : null,
+            onOpenDetail:
+                isUpcoming ? () => onOpenDetail(sessions[index]) : null,
           ),
         ],
       ],
@@ -195,7 +250,7 @@ String? _untilLabel(SessionModel session, DateTime now) {
   return 'あと$days日';
 }
 
-/// 一覧の1枚（日時・所要時間・種別・ステータスの文言、操作「変更を相談」「ノート」）
+/// 一覧の1枚（日時・所要時間・種別・ステータスの文言、操作「詳細」「変更を相談」「ノート」）
 ///
 /// 共有ノートが紐づく行だけ「ノート」でカルテ詳細へ push する。ノートが無い行には出さない。
 /// ノート導線は「今後 / 過去」の両方で有効（事前の注意事項を共有する運用があるため）
@@ -217,6 +272,9 @@ class _SessionListTile extends StatelessWidget {
 
   final void Function(String draft)? onConsult;
 
+  /// セッション詳細を開く。null なら出さない
+  final VoidCallback? onOpenDetail;
+
   const _SessionListTile({
     super.key,
     required this.session,
@@ -225,6 +283,7 @@ class _SessionListTile extends StatelessWidget {
     this.untilLabel,
     this.trainerName,
     this.onConsult,
+    this.onOpenDetail,
   });
 
   /// カルテ詳細へ遷移（ノートがある行のみ呼ばれる）
@@ -246,7 +305,8 @@ class _SessionListTile extends StatelessWidget {
     final consult = onConsult;
     // 共有済みノート（未共有はRLSでもモデル側でも落ちている）。null なら導線を出さない
     final note = session.sharedNote;
-    final hasActions = consult != null || note != null;
+    final hasActions = onOpenDetail != null || consult != null || note != null;
+    final cancellation = sessionCancellationLabel(session, now: now);
     final until = untilLabel;
 
     // 「60分 · パーソナル · 確定」。ステータスは色ではなく文言で示す
@@ -288,6 +348,8 @@ class _SessionListTile extends StatelessWidget {
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Text(meta, style: AppTextStyles.supplement(context)),
             ),
+            if (cancellation != null)
+              Text(cancellation, style: AppTextStyles.supplement(context)),
             // 相談導線・ノート導線（タッチターゲット44px確保）。
             // 定型文は push 通知本文と同じ表記（formatSessionDateTime）で作る
             if (hasActions)
@@ -296,6 +358,12 @@ class _SessionListTile extends StatelessWidget {
                 child: Wrap(
                   spacing: 22,
                   children: [
+                    if (onOpenDetail != null)
+                      FcButton.back(
+                        label: '詳細',
+                        icon: LucideIcons.info,
+                        onPressed: onOpenDetail,
+                      ),
                     if (consult != null)
                       FcButton.back(
                         label: '変更を相談',
@@ -469,6 +537,7 @@ class _PreviewSessionsView extends StatelessWidget {
     return _SessionsScaffold(
       tab: tab,
       onTabChanged: (_) {},
+      onBook: () {},
       child: list == null
           ? const _SessionsLoading()
           : list.isEmpty
@@ -476,8 +545,10 @@ class _PreviewSessionsView extends StatelessWidget {
               : _SessionsList(
                   sessions: list,
                   isUpcoming: isUpcoming,
+                  now: DateTime.now(),
                   trainerName: '山田太郎',
                   onConsult: (_) {},
+                  onOpenDetail: (_) {},
                 ),
     );
   }

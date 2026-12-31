@@ -9,12 +9,17 @@ import 'package:pocket_buddy/core/theme/app_spacing.dart';
 import 'package:pocket_buddy/core/theme/app_theme.dart';
 import 'package:pocket_buddy/features/auth/models/trainer_model.dart';
 import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/booking/presentation/screens/booking_screen.dart';
+import 'package:pocket_buddy/features/booking/providers/booking_providers.dart';
 import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
 import 'package:pocket_buddy/features/client_notes/presentation/screens/client_note_detail_screen.dart';
 import 'package:pocket_buddy/features/sessions/models/session_model.dart';
+import 'package:pocket_buddy/features/sessions/presentation/screens/session_detail_screen.dart';
 import 'package:pocket_buddy/features/sessions/presentation/screens/sessions_screen.dart';
 import 'package:pocket_buddy/features/sessions/providers/sessions_provider.dart';
 import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+
+import '../booking/booking_test_support.dart';
 
 /// セッション一覧画面の表示テスト。
 ///
@@ -184,6 +189,91 @@ void main() {
       durationMinutes: 30,
     ),
   ];
+
+  group('SessionsScreen 予約・詳細の導線', () {
+    /// 予約画面・詳細画面が通信しないように差し替える
+    final bookingOverrides = [
+      bookingRepositoryProvider.overrideWithValue(FakeBookingRepository()),
+      bookingSettingsProvider.overrideWith((ref) async => testSettings()),
+    ];
+
+    testWidgets('「予約する」は予定が無くても出て、予約画面を開く', (tester) async {
+      await pumpScreen(
+        tester,
+        overrides: [...listOverrides(), ...bookingOverrides],
+      );
+      await tester.tap(find.text('予約する'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookingScreen), findsOneWidget);
+    });
+
+    testWidgets('「詳細」は今後タブのカードにだけ出て、そのセッションの詳細を開く', (tester) async {
+      await pumpScreen(
+        tester,
+        overrides: [
+          ...listOverrides(upcoming: upcoming, past: past),
+          ...bookingOverrides,
+        ],
+      );
+      expect(find.text('詳細'), findsNWidgets(upcoming.length));
+      await tester.tap(find.text('過去'));
+      await tester.pumpAndSettle();
+      expect(find.text('詳細'), findsNothing);
+      await tester.tap(find.text('今後'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('詳細').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SessionDetailScreen>(find.byType(SessionDetailScreen))
+            .session
+            .id,
+        upcoming.last.id,
+      );
+    });
+
+    testWidgets('詳細の「チャットで相談」は、詳細を閉じてから相談に渡す', (tester) async {
+      final drafts = <String>[];
+      final soon = _makeSession(
+        id: 'soon',
+        fromNow: const Duration(hours: 5),
+        status: 'confirmed',
+      );
+      await pumpScreen(
+        tester,
+        overrides: [
+          ...listOverrides(upcoming: [soon]),
+          ...bookingOverrides,
+        ],
+        onConsult: drafts.add,
+      );
+      await tester.tap(find.text('詳細'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('チャットで相談'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SessionDetailScreen), findsNothing);
+      expect(drafts, hasLength(1));
+    });
+
+    testWidgets('キャンセル済みのカードに、誰がいつキャンセルしたかを出す', (tester) async {
+      final base = _makeSession(
+        id: 'cancelled',
+        fromNow: const Duration(days: 3),
+        status: 'confirmed',
+      );
+      await pumpScreen(
+        tester,
+        overrides: listOverrides(upcoming: [
+          base.asCancelled(
+            cancelledBy: 'trainer',
+            cancelledAt: DateTime.now(),
+          ),
+        ]),
+      );
+      expect(find.textContaining('にトレーナーがキャンセルしました'), findsOneWidget);
+    });
+  });
 
   group('SessionsScreen 今後タブ', () {
     testWidgets('初期表示で今後のセッションが並ぶ', (tester) async {
