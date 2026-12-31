@@ -8,6 +8,7 @@ import {
   trainerOwnsSession,
   trainerOwnsTicket,
 } from '@/lib/api/guards'
+import { isSessionOverlapError, sessionOverlapMessage } from '@/lib/sessions/sessionOverlap'
 
 export async function GET(request: NextRequest) {
   const auth = await requireTrainer()
@@ -198,6 +199,23 @@ export async function POST(request: NextRequest) {
         })
         .select()
         .single()
+
+      if (isSessionOverlapError(sessionError)) {
+        // セッションの無いアサインメントを残さない（種目は ON DELETE CASCADE で消える）
+        const { error: rollbackError } = await supabaseAdmin
+          .from('workout_assignments')
+          .delete()
+          .eq('id', assignment.id)
+
+        if (rollbackError) {
+          console.error('アサインメントの取り消しエラー:', assignment.id, rollbackError)
+        }
+
+        return NextResponse.json(
+          { error: sessionOverlapMessage(sessionError) },
+          { status: 409 }
+        )
+      }
 
       if (sessionError) throw sessionError
 

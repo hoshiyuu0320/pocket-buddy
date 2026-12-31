@@ -1214,8 +1214,9 @@ BEGIN
     RAISE EXCEPTION 'FAIL: i7 種目のコピーが % 行（期待 2）', v_n;
   END IF;
   -- createSession = true: セッションを作って session_id を紐付ける（.update({session_id}).eq('id')）
+  -- （S1・S3 と重なると SESSION_OVERLAP になるので、3 日後に置く）
   INSERT INTO public.sessions (trainer_id, client_id, session_date, duration_minutes, status)
-  VALUES (pg_temp.wg_id('T'), pg_temp.wg_id('C'), now() + interval '1 day', 60, 'scheduled')
+  VALUES (pg_temp.wg_id('T'), pg_temp.wg_id('C'), now() + interval '3 days', 60, 'scheduled')
   RETURNING id INTO v_sess_id;
   PERFORM pg_temp.wg_expect_rows('i7 Web の POST: session_id の UPDATE',
     format('UPDATE public.workout_assignments SET session_id = %L WHERE id = %L', v_sess_id, v_new_id), 1);

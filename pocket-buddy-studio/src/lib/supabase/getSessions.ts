@@ -13,6 +13,9 @@ export interface Session {
   updated_at: string;
   ticket_id?: string | null;
   recurrence_group_id?: string | null;
+  cancelled_by?: 'client' | 'trainer' | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
   clients?: {
     name: string;
   };

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { supabase } from '@/lib/supabase';
 import { getSessions, Session } from '@/lib/supabase/getSessions';
 import { updateSession } from '@/lib/supabase/updateSession';
+import { isSessionOverlapError, sessionOverlapMessage } from '@/lib/sessions/sessionOverlap';
 import { useClientSessionOptions } from '@/hooks/useClientSessionOptions';
 import { CreateNoteModal } from '@/components/notes/CreateNoteModal';
 import { ClientSelector } from '@/components/workout/ClientSelector';
@@ -313,6 +314,7 @@ export default function CalendarView() {
             } catch (error) {
                 console.error('Failed to move session:', error);
                 await fetchSessions();
+                alert(isSessionOverlapError(error) ? sessionOverlapMessage(error) : '保存に失敗しました');
             }
             return;
         }
