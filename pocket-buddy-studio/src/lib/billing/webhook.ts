@@ -12,11 +12,15 @@ import { planFromPriceId, type PlanId } from './plans'
  * current_period_end は Stripe API バージョンにより
  * サブスクリプション直下（旧）または items.data[].current_period_end（新, Basil 以降）
  * に存在するため、両方を許容する。単位は unix 秒。
+ *
+ * 新しい Stripe API（flexible billing）では、期間終了時の解約予定が cancel_at（unix 秒）
+ * に入り cancel_at_period_end は false のままになるため、両方を見て判定する。
  */
 export interface SubscriptionSnapshot {
   id: string
   status: string
   cancel_at_period_end: boolean
+  cancel_at?: number | null
   current_period_end?: number | null
   items: {
     data: Array<{
@@ -82,7 +86,8 @@ export function resolvePlanFromSubscription(
     subscription_status: sub.status,
     price_id: priceId,
     current_period_end: toIsoOrNull(periodEndUnix),
-    cancel_at_period_end: Boolean(sub.cancel_at_period_end),
+    cancel_at_period_end:
+      Boolean(sub.cancel_at_period_end) || sub.cancel_at != null,
   }
 
   let plan: PlanId | null = null

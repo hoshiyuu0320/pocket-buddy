@@ -9,6 +9,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { PLANS, type PlanId } from '@/lib/billing/plans'
+import { getPeriodEndText } from '@/lib/billing/periodEnd'
 
 interface BillingStatus {
   billingConfigured: boolean
@@ -181,6 +182,8 @@ function BillingPageContent() {
   const currentPlan: PlanId | null = status?.effectivePlan ?? null
   const currentRank = currentPlan ? PLAN_ORDER.indexOf(currentPlan) : null
   const billingUnavailable = status !== null && !status.billingConfigured
+  // effectivePlan はトライアル中の Free も pro になるため、契約上の plan で判定する
+  const periodEndText = status ? getPeriodEndText(status) : null
 
   return (
     <main className="h-[calc(100vh-48px)] overflow-y-auto bg-gray-50">
@@ -329,10 +332,14 @@ function BillingPageContent() {
               <CardTitle className="text-lg">お支払い管理</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {status.cancelAtPeriodEnd && (
+              {/* 解約完了後も cancel_at が残るため、Free では解約予定を表示しない */}
+              {status.cancelAtPeriodEnd && status.plan !== 'free' && (
                 <div className="p-3 rounded-md text-sm bg-amber-50 text-amber-800">
-                  現在の期間終了時に解約予定です
+                  {periodEndText ?? '現在の期間終了時に解約予定です'}
                 </div>
+              )}
+              {!status.cancelAtPeriodEnd && periodEndText && (
+                <p className="text-sm text-gray-600">{periodEndText}</p>
               )}
               <p className="text-sm text-gray-600">
                 お支払い方法の変更・解約のお手続きは、Stripeのお客様ポータルから行えます。
