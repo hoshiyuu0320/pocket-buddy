@@ -116,6 +116,21 @@ describe('resolvePlanFromSubscription', () => {
     expect(result.billingPatch.cancel_at_period_end).toBe(true)
   })
 
+  it('cancel_at のみ設定（cancel_at_period_end=false）→ 解約予定として記録', () => {
+    const result = resolvePlanFromSubscription(
+      sub({ cancel_at_period_end: false, cancel_at: PERIOD_END_UNIX })
+    )
+    expect(result.plan).toBe('pro') // プランは維持（期間末解約予約）
+    expect(result.billingPatch.cancel_at_period_end).toBe(true)
+  })
+
+  it('cancel_at=null かつ cancel_at_period_end=false → 解約予定なし', () => {
+    const result = resolvePlanFromSubscription(
+      sub({ cancel_at_period_end: false, cancel_at: null })
+    )
+    expect(result.billingPatch.cancel_at_period_end).toBe(false)
+  })
+
   it('current_period_end: item に無ければトップレベルから取得（旧API互換）', () => {
     const result = resolvePlanFromSubscription(
       sub({
