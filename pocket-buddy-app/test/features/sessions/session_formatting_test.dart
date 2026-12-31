@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_buddy/features/sessions/models/session_model.dart';
 import 'package:pocket_buddy/features/sessions/utils/session_formatting.dart';
 
 /// セッションの表示整形（一覧・ホームカード・「変更を相談」の定型文で共用）のテスト。
@@ -146,6 +147,44 @@ void main() {
         buildSessionConsultDraft(label),
         '9月10日(木) 18:00 のセッションについて相談です。',
       );
+    });
+  });
+
+  group('sessionCancellationLabel', () {
+    String? label({
+      String status = 'cancelled',
+      String? by = 'client',
+      // JST では 1月2日 0:30
+      bool recorded = true,
+    }) {
+      final now = DateTime.utc(2027, 1, 4, 3);
+      return sessionCancellationLabel(
+        SessionModel(
+          id: 'session-1',
+          trainerId: 'trainer-1',
+          clientId: 'client-1',
+          sessionDate: now,
+          durationMinutes: 60,
+          status: status,
+          cancelledBy: by,
+          cancelledAt: recorded ? DateTime.utc(2027, 1, 1, 15, 30) : null,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        now: now,
+      );
+    }
+
+    test('誰がキャンセルしたかと、JST の日付を出す', () {
+      expect(label(), '1月2日（土）にキャンセルしました');
+      expect(label(by: 'trainer'), '1月2日（土）にトレーナーがキャンセルしました');
+    });
+
+    test('キャンセル済みでない・記録が無い・知らない値なら null', () {
+      expect(label(status: 'confirmed'), isNull);
+      expect(label(recorded: false), isNull);
+      expect(label(by: null), isNull);
+      expect(label(by: 'system'), isNull);
     });
   });
 }

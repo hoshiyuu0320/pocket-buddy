@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
 import 'package:pocket_buddy/shared/utils/date_time_converter.dart';
+import 'package:pocket_buddy/shared/utils/jst.dart';
 
 part 'session_model.g.dart';
 
@@ -75,6 +76,16 @@ class SessionModel {
   @JsonKey(name: 'recurrence_group_id')
   final String? recurrenceGroupId;
 
+  /// キャンセルした側（'client' / 'trainer'）。キャンセルでない行・記録の無い行・
+  /// 列を返さない古い get_my_sessions では null
+  @JsonKey(name: 'cancelled_by')
+  final String? cancelledBy;
+
+  /// キャンセルした日時。null になる条件は [cancelledBy] と同じ
+  @NullableDateTimeConverter()
+  @JsonKey(name: 'cancelled_at')
+  final DateTime? cancelledAt;
+
   /// 紐づくノート（JSON `client_notes` キーの受け皿）。
   ///
   /// SessionRepository が client_notes を session_id でまとめて別クエリで取り、
@@ -105,6 +116,8 @@ class SessionModel {
     this.sessionType,
     this.ticketId,
     this.recurrenceGroupId,
+    this.cancelledBy,
+    this.cancelledAt,
     this.notes = const [],
     required this.createdAt,
     required this.updatedAt,
@@ -113,6 +126,25 @@ class SessionModel {
   factory SessionModel.fromJson(Map<String, dynamic> json) =>
       _$SessionModelFromJson(json);
   Map<String, dynamic> toJson() => _$SessionModelToJson(this);
+
+  /// キャンセル済みにした写し（cancel_booking の結果を、一覧の取り直しを待たずに映すため）
+  SessionModel asCancelled({String? cancelledBy, DateTime? cancelledAt}) =>
+      SessionModel(
+        id: id,
+        trainerId: trainerId,
+        clientId: clientId,
+        sessionDate: sessionDate,
+        durationMinutes: durationMinutes,
+        status: SessionStatus.cancelled.name,
+        sessionType: sessionType,
+        ticketId: ticketId,
+        recurrenceGroupId: recurrenceGroupId,
+        cancelledBy: cancelledBy,
+        cancelledAt: cancelledAt,
+        notes: notes,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+      );
 
   /// 型付きステータス。未知の値なら null（例外は投げない）
   SessionStatus? get statusType => SessionStatus.tryParse(status);
@@ -142,7 +174,7 @@ class SessionModel {
   /// UI は1フレームの描画中に now を引き直すと日跨ぎで
   /// 「今日」判定と「あとN日」が食い違うため、now を1回だけ取ってこれを使う
   int daysUntilFrom(DateTime reference) =>
-      _jstDateOnly(sessionDate).difference(_jstDateOnly(reference)).inDays;
+      jstDateOf(sessionDate).difference(jstDateOf(reference)).inDays;
 
   /// JSTの暦日で見た「今日から何日後か」。今日=0 / 明日=1 / 過去は負値
   int get daysUntil => daysUntilFrom(DateTime.now());
@@ -185,12 +217,4 @@ class SessionModel {
 
   /// 一覧の行にノート導線（チップ + chevron）を出すかどうか
   bool get hasSharedNote => sharedNote != null;
-}
-
-/// 端末のタイムゾーンに依存せず、JST（UTC+9）の暦日だけを取り出す。
-/// docs/tasks/lessons.md 参照: 日付比較は時刻を落として行う（タイムゾーン問題回避）。
-/// DSTのある地域でも日数がずれないよう UTC 基準の DateTime として返す。
-DateTime _jstDateOnly(DateTime dateTime) {
-  final jst = dateTime.toUtc().add(const Duration(hours: 9));
-  return DateTime.utc(jst.year, jst.month, jst.day);
 }

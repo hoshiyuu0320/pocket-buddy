@@ -280,6 +280,7 @@ class _PreviewHome extends StatelessWidget {
       session = NextSessionCardView.empty(
         trainerName: trainer,
         onTap: () {},
+        onBook: () {},
         onConsult: () {},
         onOpenList: () {},
       );

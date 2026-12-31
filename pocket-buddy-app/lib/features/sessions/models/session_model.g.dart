@@ -17,6 +17,9 @@ SessionModel _$SessionModelFromJson(Map<String, dynamic> json) => SessionModel(
       sessionType: json['session_type'] as String?,
       ticketId: json['ticket_id'] as String?,
       recurrenceGroupId: json['recurrence_group_id'] as String?,
+      cancelledBy: json['cancelled_by'] as String?,
+      cancelledAt: const NullableDateTimeConverter()
+          .fromJson(json['cancelled_at'] as String?),
       notes: (json['client_notes'] as List<dynamic>?)
               ?.map((e) => ClientNote.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -38,6 +41,9 @@ Map<String, dynamic> _$SessionModelToJson(SessionModel instance) =>
       'session_type': instance.sessionType,
       'ticket_id': instance.ticketId,
       'recurrence_group_id': instance.recurrenceGroupId,
+      'cancelled_by': instance.cancelledBy,
+      'cancelled_at':
+          const NullableDateTimeConverter().toJson(instance.cancelledAt),
       'client_notes': instance.notes,
       'created_at': const DateTimeConverter().toJson(instance.createdAt),
       'updated_at': const DateTimeConverter().toJson(instance.updatedAt),

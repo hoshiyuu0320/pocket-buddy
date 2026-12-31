@@ -6,6 +6,7 @@ import 'package:pocket_buddy/core/theme/app_colors.dart';
 import 'package:pocket_buddy/core/theme/app_spacing.dart';
 import 'package:pocket_buddy/core/theme/app_text_styles.dart';
 import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/booking/presentation/screens/booking_screen.dart';
 import 'package:pocket_buddy/features/sessions/models/session_model.dart';
 import 'package:pocket_buddy/features/sessions/providers/sessions_provider.dart';
 import 'package:pocket_buddy/features/sessions/presentation/screens/sessions_screen.dart';
@@ -46,8 +47,17 @@ class NextSessionCard extends ConsumerStatefulWidget {
 }
 
 class _NextSessionCardState extends ConsumerState<NextSessionCard> {
-  /// 一覧へ遷移中かどうか。連打で一覧が二重に push されるのを防ぐ
+  /// 一覧・予約画面へ遷移中かどうか。連打で二重に push されるのを防ぐ
   bool _isNavigating = false;
+
+  /// 予約画面を開く（予約できたら、画面側が次回のセッションを取り直す）
+  void _handleBook() {
+    if (_isNavigating) return;
+    _isNavigating = true;
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => const BookingScreen()))
+        .whenComplete(() => _isNavigating = false);
+  }
 
   /// カードタップ時の既定動作。
   /// onTap が渡されていればそちらを優先し、無ければ一覧画面へ遷移する
@@ -118,6 +128,7 @@ class _NextSessionCardState extends ConsumerState<NextSessionCard> {
               key: const ValueKey('next-session-empty'),
               trainerName: widget.trainerName,
               onTap: _handleTap,
+              onBook: _handleBook,
               onConsult: onConsult == null ? null : () => onConsult(''),
               onOpenList: _handleTap,
             );
@@ -144,7 +155,7 @@ enum _NextSessionKind { session, empty, error, loading }
 /// 正本: home-screens.js の `HomeSession`。
 /// - [NextSessionCardView.session]: 見出し（calendar-days ＋ 右に chevron）／日時（20/500・tabular）＋
 ///   右に「あと2日」のピル／補足「60分 · パーソナル · 確定」
-/// - [NextSessionCardView.empty]: 「予定はまだありません」＋ 相談のピルボタン ＋「これまでのセッション」
+/// - [NextSessionCardView.empty]: 「予定はまだありません」＋「予約する」＋ 控えめな相談のボタン ＋「これまでのセッション」
 /// - [NextSessionCardView.error]: 見出しは保ったまま、再試行の導線
 /// - [NextSessionCardView.loading]: 日時と補足の形のスケルトン
 ///
@@ -158,6 +169,7 @@ class NextSessionCardView extends StatelessWidget {
     this.onTap,
   })  : _kind = _NextSessionKind.session,
         trainerName = null,
+        onBook = null,
         onConsult = null,
         onOpenList = null,
         onRetry = null;
@@ -167,6 +179,7 @@ class NextSessionCardView extends StatelessWidget {
     super.key,
     this.trainerName,
     this.onTap,
+    this.onBook,
     this.onConsult,
     this.onOpenList,
   })  : _kind = _NextSessionKind.empty,
@@ -183,6 +196,7 @@ class NextSessionCardView extends StatelessWidget {
         session = null,
         now = null,
         trainerName = null,
+        onBook = null,
         onConsult = null,
         onOpenList = null;
 
@@ -193,6 +207,7 @@ class NextSessionCardView extends StatelessWidget {
         now = null,
         trainerName = null,
         onTap = null,
+        onBook = null,
         onConsult = null,
         onOpenList = null,
         onRetry = null;
@@ -206,6 +221,7 @@ class NextSessionCardView extends StatelessWidget {
 
   /// カード全体のタップ（セッション一覧へ）
   final VoidCallback? onTap;
+  final VoidCallback? onBook;
   final VoidCallback? onConsult;
   final VoidCallback? onOpenList;
   final VoidCallback? onRetry;
@@ -307,14 +323,21 @@ class NextSessionCardView extends StatelessWidget {
             style: AppTextStyles.supplement(context),
           ),
           const SizedBox(height: 14),
-          // 予定が無いユーザーでも履歴を見られるよう、相談に加えて一覧への導線を出す
+          // 予定が無いユーザーでも履歴を見られるよう、予約・相談に加えて一覧への導線を出す
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 20,
             runSpacing: 6,
             children: [
               FcButton.pill(
+                label: '予約する',
+                icon: LucideIcons.calendarPlus,
+                iconPosition: FcIconPosition.start,
+                onPressed: onBook,
+              ),
+              FcButton.pill(
                 label: 'トレーナーに相談する',
+                quiet: true,
                 icon: LucideIcons.messageCircle,
                 iconPosition: FcIconPosition.start,
                 onPressed: onConsult,
@@ -458,6 +481,7 @@ Widget previewNextSessionCardNoSession() {
     NextSessionCardView.empty(
       trainerName: '田中トレーナー',
       onTap: () {},
+      onBook: () {},
       onConsult: () {},
       onOpenList: () {},
     ),

@@ -1,12 +1,13 @@
 -- =============================================================================
 -- sessions RLS + 顧客用読み取り関数 get_my_sessions テスト
--- （フェーズ8.4 / 20260913000300_sessions_client_rpc.sql + 20260913000400_sessions_drop_client_select.sql）
+-- （フェーズ8.4 / 20260913000300_sessions_client_rpc.sql + 20260913000400_sessions_drop_client_select.sql
+--   戻り列の cancelled_by / cancelled_at は 20261231000100_get_my_sessions_cancellation.sql）
 --
--- 前提（両 migration の適用後の状態を検証する）:
+-- 前提（これらの migration の適用後の状態を検証する）:
 --   顧客用 SELECT ポリシー sessions_client_select（20260906000000）は 20260913000400 で撤去済みで、
 --   顧客は sessions をテーブルから直接読めない（トレーナーの内輪メモ memo を読む経路を無くす）。
 --   顧客の読み取りは、列の許可リストを返す SECURITY DEFINER 関数 get_my_sessions() 経由のみ
---   （memo は返さない）。トレーナー用4本（auth.uid() = trainer_id）は従来どおり。
+--   （memo と cancel_reason は返さない）。トレーナー用4本（auth.uid() = trainer_id）は従来どおり。
 --
 -- 統合判断（docs/tasks/2026-07-10-integration-decisions.md §RLS の CI テスト）
 -- 「新規 RLS ポリシー追加時は anon/authenticated/他人ロールでのアクセス可否を
@@ -28,7 +29,8 @@
 -- 検証ケース:
 --   (a) 顧客 C: テーブル直 SELECT は自分のセッションも 0 行（ポリシー撤去の確認）
 --       = memo を読む経路が無い
---   (b) 顧客 C: get_my_sessions() は自分の S1 のみ 1 行。値は実テーブルのまま、memo キーは無い
+--   (b) 顧客 C: get_my_sessions() は自分の S1 のみ 1 行。値は実テーブルのまま、memo キーは無い。
+--       キャンセルしていないので cancelled_by / cancelled_at は NULL
 --   (c) 他人の顧客 D: get_my_sessions() に C の S1 は出ない（p_ids で S1 を名指ししても 0 行）。
 --       自分の S2 は返る
 --   (d) 担当トレーナー T: テーブル直 SELECT で S1 / S2 の 2 行・memo も読める（回帰確認）。
@@ -40,11 +42,13 @@
 --           効いていることの直接検証。anon に EXECUTE が残っていれば、この状態では C の行が返る
 --   (f) p_from（以上）/ p_before（未満）/ p_ids の絞り込みがそれぞれ効くこと
 --       （境界・組み合わせ・他人の ID の混入・空配列・全引数省略）
---   (g) メタデータ: 戻り列が許可リストどおりで memo が無い / 引数の契約 /
+--   (g) メタデータ: 戻り列が許可リストどおりで memo と cancel_reason が無い / 引数の契約 /
 --       SECURITY DEFINER かつ search_path 固定 / EXECUTE 権限（anon・PUBLIC 不可、
---       authenticated 可）/ sessions_client_select が無くトレーナー用4本は残っている
+--       authenticated・service_role 可）/ sessions_client_select が無くトレーナー用4本は残っている
 --   (h) 顧客 C は書込不可: INSERT 拒否 / UPDATE 0 行 / DELETE 0 行
 --       （書込は既存のトレーナー用ポリシーしか無いこと）
+--   (i) 顧客 C: キャンセル済みの行は cancelled_by / cancelled_at が返り、していない行は NULL。
+--       cancel_reason と memo のキーはどの行にも無い
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -168,6 +172,12 @@ BEGIN
      OR v_row->>'session_type' IS DISTINCT FROM 'RLSテスト: Cのセッション'
      OR (v_row->>'session_date')::timestamptz IS DISTINCT FROM now() + interval '1 day' THEN
     RAISE EXCEPTION 'FAIL: get_my_sessions() の S1 の値が実テーブルと異なる: %', v_row;
+  END IF;
+  -- キーがあって値が NULL であること（列が無い場合と区別する）
+  IF NOT v_row ?& ARRAY['cancelled_by', 'cancelled_at']
+     OR v_row->>'cancelled_by' IS NOT NULL
+     OR v_row->>'cancelled_at' IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: キャンセルしていない S1 の cancelled_by / cancelled_at が NULL で返っていない: %', v_row;
   END IF;
   RAISE NOTICE 'OK: 顧客(C) の get_my_sessions() は S1 のみ 1 行（値は実テーブルどおり・memo キー無し）';
 END $$;
@@ -423,10 +433,10 @@ RESET ROLE;
 
 -- -----------------------------------------------------------------------------
 -- ケース(g): 関数・ポリシーのメタデータ検証（postgres として実行）
---   - 戻り列（RETURNS TABLE の列 = proargmodes が 't'）が許可リストどおりで memo が無い
+--   - 戻り列（RETURNS TABLE の列 = proargmodes が 't'）が許可リストどおりで memo と cancel_reason が無い
 --   - 引数の契約（名前・型・既定値の数）。Mobile は PostgREST の body キーで引数名を使う
 --   - SECURITY DEFINER かつ search_path が空文字に固定されている
---   - EXECUTE: anon 不可（PUBLIC への付与も無い）/ authenticated 可
+--   - EXECUTE: anon 不可（PUBLIC への付与も無い）/ authenticated・service_role 可
 --   - sessions_client_select が無く、トレーナー用4本は残っている
 --     （SELECT 系ポリシーはトレーナー用1本だけ = 顧客に直読みを開くポリシーが無い）
 -- -----------------------------------------------------------------------------
@@ -451,12 +461,13 @@ BEGIN
    WHERE p.oid = v_fn
      AND a.mode = 't';
 
-  IF 'memo' = ANY (v_out_cols) THEN
-    RAISE EXCEPTION 'FAIL: get_my_sessions の戻り列に memo が含まれている（%）', v_out_cols;
+  IF v_out_cols && ARRAY['memo', 'cancel_reason'] THEN
+    RAISE EXCEPTION 'FAIL: get_my_sessions の戻り列に memo か cancel_reason が含まれている（%）', v_out_cols;
   END IF;
   IF v_out_cols IS DISTINCT FROM ARRAY[
        'id', 'trainer_id', 'client_id', 'session_date', 'duration_minutes', 'status',
-       'session_type', 'ticket_id', 'recurrence_group_id', 'created_at', 'updated_at'
+       'session_type', 'ticket_id', 'recurrence_group_id', 'created_at', 'updated_at',
+       'cancelled_by', 'cancelled_at'
      ] THEN
     RAISE EXCEPTION 'FAIL: get_my_sessions の戻り列が許可リストと異なる（%）', v_out_cols;
   END IF;
@@ -467,7 +478,8 @@ BEGIN
        'TABLE(id uuid, trainer_id uuid, client_id uuid, '
        'session_date timestamp with time zone, duration_minutes integer, status text, '
        'session_type text, ticket_id uuid, recurrence_group_id uuid, '
-       'created_at timestamp with time zone, updated_at timestamp with time zone)' THEN
+       'created_at timestamp with time zone, updated_at timestamp with time zone, '
+       'cancelled_by text, cancelled_at timestamp with time zone)' THEN
     RAISE EXCEPTION 'FAIL: get_my_sessions の戻り値の型が契約と異なる（%）', v_result;
   END IF;
 
@@ -495,6 +507,9 @@ BEGIN
   END IF;
   IF NOT has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: authenticated が get_my_sessions の EXECUTE 権限を持っていない';
+  END IF;
+  IF NOT has_function_privilege('service_role', v_fn, 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: service_role が get_my_sessions の EXECUTE 権限を持っていない';
   END IF;
   -- proacl が NULL（未変更）なら既定の PUBLIC EXECUTE が生きているため acldefault で補う
   IF EXISTS (
@@ -532,7 +547,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: sessions の SELECT 系ポリシーが % 本（期待 1 本 = トレーナー用のみ）', cnt;
   END IF;
 
-  RAISE NOTICE 'OK: 戻り列は許可リスト（memo 無し）/ SECURITY DEFINER / search_path="" / EXECUTE は authenticated のみ / sessions_client_select 撤去・トレーナー用4本は維持';
+  RAISE NOTICE 'OK: 戻り列は許可リスト（memo・cancel_reason 無し）/ SECURITY DEFINER / search_path="" / EXECUTE は authenticated と service_role のみ / sessions_client_select 撤去・トレーナー用4本は維持';
 END $$;
 
 -- -----------------------------------------------------------------------------
@@ -587,6 +602,62 @@ BEGIN
     RAISE EXCEPTION 'FAIL: 顧客 DELETE が % 行削除できてしまった（期待 0 行）', n;
   END IF;
   RAISE NOTICE 'OK: 顧客 DELETE は 0 行（削除対象にならない）';
+END $$;
+
+RESET ROLE;
+
+-- -----------------------------------------------------------------------------
+-- ケース(i): キャンセル済みの行の cancelled_by / cancelled_at が顧客 C に返る
+--   件数を固定したケース(b)〜(f) に影響しないよう、最後に既存の行をキャンセルして使う
+--   （S1 = トレーナー / S4 = 顧客。S3 は completed のまま）。
+--   トリガー enforce_session_no_overlap は、値を渡せば cancelled_by / cancelled_at を上書きしない。
+--   cancelled_at は now() とずらし、created_at などほかの列の取り違えに気づけるようにする
+-- -----------------------------------------------------------------------------
+\echo '--- case i: 顧客(C) にキャンセル済みの行の cancelled_by / cancelled_at が返ること'
+
+UPDATE public.sessions
+   SET status = 'cancelled', cancelled_by = 'trainer',
+       cancelled_at = now() - interval '1 hour',
+       cancel_reason = 'RLSテスト: トレーナーのキャンセル理由'
+ WHERE id = 'dddddddd-8306-0000-0000-00000000000d';
+UPDATE public.sessions
+   SET status = 'cancelled', cancelled_by = 'client',
+       cancelled_at = now() - interval '2 hour',
+       cancel_reason = 'RLSテスト: 顧客のキャンセル理由'
+ WHERE id = 'dddddddd-8306-0000-0000-0000000000d4';
+
+SET LOCAL ROLE authenticated;
+
+DO $$
+DECLARE
+  v_bad text;
+  cnt   int;
+BEGIN
+  SELECT count(*) INTO cnt FROM public.get_my_sessions();
+  IF cnt <> 3 THEN
+    RAISE EXCEPTION 'FAIL: 顧客(C) の get_my_sessions() が % 行（期待 3 行 = S1・S3・S4）', cnt;
+  END IF;
+
+  SELECT string_agg(to_jsonb(g)::text, ', ')
+    INTO v_bad
+    FROM (VALUES
+      ('dddddddd-8306-0000-0000-00000000000d'::uuid, 'cancelled', 'trainer', now() - interval '1 hour'),
+      ('dddddddd-8306-0000-0000-0000000000d3'::uuid, 'completed', NULL, NULL),
+      ('dddddddd-8306-0000-0000-0000000000d4'::uuid, 'cancelled', 'client', now() - interval '2 hour')
+    ) AS w(id, status, cancelled_by, cancelled_at)
+    JOIN public.get_my_sessions() AS g ON g.id = w.id
+   WHERE (g.status, g.cancelled_by, g.cancelled_at)
+         IS DISTINCT FROM (w.status, w.cancelled_by, w.cancelled_at);
+  IF v_bad IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: status / cancelled_by / cancelled_at が期待と異なる: %', v_bad;
+  END IF;
+
+  SELECT count(*) INTO cnt FROM public.get_my_sessions() AS g
+   WHERE to_jsonb(g) ?| ARRAY['cancel_reason', 'memo'];
+  IF cnt <> 0 THEN
+    RAISE EXCEPTION 'FAIL: get_my_sessions() の % 行に cancel_reason か memo のキーが含まれている', cnt;
+  END IF;
+  RAISE NOTICE 'OK: キャンセル済みの S1（trainer）・S4（client）は記録が返り、S3 は NULL。cancel_reason・memo キー無し';
 END $$;
 
 RESET ROLE;

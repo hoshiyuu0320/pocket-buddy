@@ -270,6 +270,29 @@ void main() {
       expect(session.endTime.toUtc(), DateTime.utc(2026, 9, 10, 10, 30));
     });
 
+    test('cancelled_by / cancelled_at を読む。列が無い古い関数の応答では null', () {
+      final json = {
+        'id': '00000000-0000-0000-0000-000000000001',
+        'trainer_id': '11111111-1111-1111-1111-111111111111',
+        'client_id': '22222222-2222-2222-2222-222222222222',
+        'session_date': '2026-09-10T09:00:00Z',
+        'duration_minutes': 60,
+        'status': 'cancelled',
+        'created_at': '2026-09-01T00:00:00Z',
+        'updated_at': '2026-09-01T00:00:00Z',
+      };
+      expect(SessionModel.fromJson(json).cancelledBy, isNull);
+      expect(SessionModel.fromJson(json).cancelledAt, isNull);
+
+      final session = SessionModel.fromJson({
+        ...json,
+        'cancelled_by': 'trainer',
+        'cancelled_at': '2026-09-08T03:00:00Z',
+      });
+      expect(session.cancelledBy, 'trainer');
+      expect(session.cancelledAt?.toUtc(), DateTime.utc(2026, 9, 8, 3));
+    });
+
     test('client_notes が無いJSONでも空リストになる（embedしない経路）', () {
       final json = {
         'id': '00000000-0000-0000-0000-000000000001',

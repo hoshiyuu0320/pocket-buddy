@@ -886,7 +886,9 @@
   - [x] フェーズB-1（#151、2026-12-31、ブランチ `feature/client-booking-rpc`、レビュー待ち）: RPC `get_available_slots` / `create_booking` / `cancel_booking`、sessions の `cancelled_by`・`cancelled_at`・`cancel_reason`、セッションの重なり検証（DB トリガー。Studio の全経路にも効く）。仕様は `docs/tasks/2026-12-31-client-booking-rpc-plan.md`
     - [ ] 本番への migration 適用（`20261231000000_client_booking_rpc.sql`、オーナー作業）。Web のデプロイを先にする（逆だと、重なりで拒否されたときに Studio の画面に何も出ない）
     - [ ] Studio の画面での動作確認（重なる時刻での作成・D&D・プランのドロップ）
-  - [ ] フェーズB-2: 画面C（クライアント予約、Mobile）/ フェーズC: 通知 / 承認フロー #153 / 予約変更 #152
+  - [x] フェーズB-2（#151、2026-12-31、ブランチ `feature/client-booking-ui`、レビュー待ち）: Mobile の画面C（日付 → 開始時刻 → コマ数 → 確認バー）、セッション一覧・ホーム（予定なし）の「予約する」、セッション詳細とキャンセル、`get_my_sessions` に `cancelled_by`・`cancelled_at` を追加。仕様は `docs/tasks/2026-12-31-client-booking-ui-plan.md`
+    - [ ] 本番DBへ migration 2本（`20261231000000`・`20261231000100`）を適用（**この画面を含むアプリの配布より先に**。RPC が無いと予約画面が使えない）
+  - [ ] フェーズC: 通知 / 承認フロー #153 / 予約変更 #152
 - **スケジュール**: 予約リクエスト承認制（cat4 課題1-A）/ オフ日・トレーナーステータス（cat4 課題4）/ カレンダーD&D・一括入力（cat4 課題5）/ ICSフィード→Google Calendar 連携（cat4 課題6）
 - **収益・グロース**: Stripe Connect 決済代行（cat3 2-B）/ 紹介コード（cat3 5-A、統合判断5）/ 進捗写真（cat2 5-A、統合判断3）→ シェアカード（cat8 8-1-A）/ チャレンジ・リーダーボード（cat8 8-2-A、母数が立ってから）/ Android QA 基盤（cat8 8-6-A）
 - **顧客体験**: 目標詳細画面・相談導線（cat2 6-A/6-B）/ 顧客向け週次サマリー配信（cat1 5-B）/ オンボーディング拡張（フェーズ3 + cat2 3-B）
