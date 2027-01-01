@@ -32,7 +32,8 @@ export const PLANS: Record<PlanId, PlanDef> = {
   },
   business: {
     id: 'business',
-    label: 'Business',
+    // 表示名のみ Enterprise。内部ID・DB値・環境変数名は business のまま
+    label: 'Enterprise',
     priceJpy: 4980,
     maxClients: 30,
   },

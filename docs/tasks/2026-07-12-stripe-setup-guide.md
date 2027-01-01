@@ -15,7 +15,10 @@
 | --- | --- | --- | --- |
 | Free | ¥0 | 3人 | 作成不要（DB管理のみ） |
 | Pro | ¥1,980 | 10人 | サンドボックス作成済み（2026-12-29） `price_1UrsfzQs4ElJHzpwzfSOhNdN` → `STRIPE_PRICE_PRO` |
-| Business | ¥4,980 | 30人 | サンドボックス作成済み（2026-12-29） `price_1UrsoQQs4ElJHzpwZxsDUia0` → `STRIPE_PRICE_BUSINESS` |
+| Enterprise | ¥4,980 | 30人 | サンドボックス作成済み（2026-12-29） `price_1UrsoQQs4ElJHzpwZxsDUia0` → `STRIPE_PRICE_BUSINESS` |
+
+> Enterprise は 2027-01-01 に Business から表示名を変更したもの。
+> 内部ID `business` と環境変数名 `STRIPE_PRICE_BUSINESS` は変更していない。
 
 > 14日 Pro トライアルは **DB 管理（`trial_ends_at`）で Stripe 非関与**のため、
 > Stripe 側にトライアル設定を入れる必要はありません（入れないこと）。
@@ -40,7 +43,7 @@
 
 ---
 
-## 2. テストモードで Product / Price を作成（Pro / Business の2件）
+## 2. テストモードで Product / Price を作成（Pro / Enterprise の2件）
 
 ダッシュボード右上の**「テストモード」トグルが ON** であることを確認してから作業します。
 
@@ -57,14 +60,15 @@
 5. 保存後、商品詳細画面の料金欄に表示される **API ID（`price_` で始まる文字列）を控える**
    → 手順4の `STRIPE_PRICE_PRO` に使用
 
-### 2-2. Business プラン
+### 2-2. Enterprise プラン
 
-1. 同様に **商品を追加** → 商品名: `Pocket Buddy Studio Business`
+1. 同様に **商品を追加** → 商品名: `Pocket Buddy Studio Enterprise`
 2. 金額: **4,980**、通貨: **JPY**、**月次 recurring**、税の処理: **内税（inclusive）**
 3. **API ID（`price_...`）を控える** → 手順4の `STRIPE_PRICE_BUSINESS` に使用
 
 - [x] Pro（¥1,980・JPY・月次・内税）を作成し `price_1UrsfzQs4ElJHzpwzfSOhNdN` を控えた（2026-12-29、サンドボックス）
-- [x] Business（¥4,980・JPY・月次・内税）を作成し `price_1UrsoQQs4ElJHzpwZxsDUia0` を控えた（2026-12-29、サンドボックス）
+- [x] Business（現 Enterprise。¥4,980・JPY・月次・内税）を作成し `price_1UrsoQQs4ElJHzpwZxsDUia0` を控えた（2026-12-29、サンドボックス）
+- [ ] サンドボックスで作成済みの商品名を `Pocket Buddy Studio Business` から `Pocket Buddy Studio Enterprise` に変更する（Checkout などに商品名が表示されるため。Price ID は変わらないので環境変数の変更は不要）
 
 > Free プランは Stripe に作成しない（¥0 プランは DB の `subscription_plan` のみで管理）。
 
@@ -98,7 +102,7 @@
 STRIPE_SECRET_KEY=sk_test_xxxxxxxxxxxx      # ダッシュボード → 開発者 → APIキー → シークレットキー
 STRIPE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxx    # 手順5-1（stripe listen）で取得した値
 STRIPE_PRICE_PRO=price_xxxxxxxxxxxx         # 手順2-1で控えた Pro の Price ID
-STRIPE_PRICE_BUSINESS=price_xxxxxxxxxxxx    # 手順2-2で控えた Business の Price ID
+STRIPE_PRICE_BUSINESS=price_xxxxxxxxxxxx    # 手順2-2で控えた Enterprise の Price ID
 BILLING_TEST_ALLOWLIST=you@example.com      # テストモードで課金操作を許可するログイン用メールアドレス
 ```
 
@@ -193,7 +197,7 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
   （`allow_promotion_codes` は Checkout 実装側で有効化済み）
 - [ ] **許可リスト外の制限**: `BILLING_TEST_ALLOWLIST` に入っていないアカウントでログインすると、
   `/settings/billing` に「決済機能は現在準備中です」と表示され、アップグレードボタン（「このプランにする」）が押せない
-- [ ] （任意）Business へのアップグレード / Pro⇄Business の切替も同様に確認する
+- [ ] （任意）Enterprise へのアップグレード / Pro⇄Enterprise の切替も同様に確認する
 
 ---
 

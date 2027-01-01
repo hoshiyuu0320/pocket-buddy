@@ -19,6 +19,7 @@ describe('PLANS / TRIAL_DAYS', () => {
     })
     expect(PLANS.business).toMatchObject({
       id: 'business',
+      label: 'Enterprise',
       priceJpy: 4980,
       maxClients: 30,
     })
