@@ -118,6 +118,22 @@ function BillingPageContent() {
         router.push('/login')
         return
       }
+      if (res.status === 409) {
+        const { error } = await res.json()
+        if (error === 'ALREADY_ON_PLAN') {
+          setActionError(
+            'すでにこのプランをご契約中です。反映まで数秒かかる場合があるため、ページを再読み込みしてください。'
+          )
+        } else if (error === 'SUBSCRIPTION_PAYMENT_ISSUE') {
+          setActionError(
+            'お支払いが完了していないご契約があります。「お支払い方法・解約の管理」からお支払い方法をご確認ください。'
+          )
+        } else {
+          setActionError('現在のご契約状況ではこのプランに変更できません。お問い合わせください。')
+        }
+        setCheckoutPlan(null)
+        return
+      }
       if (!res.ok) {
         throw new Error(`チェックアウトの開始に失敗しました (${res.status})`)
       }
