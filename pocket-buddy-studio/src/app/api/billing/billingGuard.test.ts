@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   customersCreate: vi.fn(),
   checkoutCreate: vi.fn(),
   portalCreate: vi.fn(),
+  subscriptionsList: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -21,6 +22,7 @@ vi.mock('stripe', () => ({
   default: class {
     customers = { create: mocks.customersCreate }
     checkout = { sessions: { create: mocks.checkoutCreate } }
+    subscriptions = { list: mocks.subscriptionsList }
     billingPortal = { sessions: { create: mocks.portalCreate } }
     constructor(key: string) {
       mocks.stripeConstructor(key)
@@ -97,6 +99,7 @@ function expectNoSideEffects() {
   expect(mocks.customersCreate).not.toHaveBeenCalled()
   expect(mocks.checkoutCreate).not.toHaveBeenCalled()
   expect(mocks.portalCreate).not.toHaveBeenCalled()
+  expect(mocks.subscriptionsList).not.toHaveBeenCalled()
 }
 
 beforeEach(() => {
@@ -110,6 +113,7 @@ beforeEach(() => {
   setTrainerEmail(ALLOWED)
   mocks.checkoutCreate.mockResolvedValue({ id: 'cs_1', url: CHECKOUT_URL })
   mocks.portalCreate.mockResolvedValue({ url: PORTAL_URL })
+  mocks.subscriptionsList.mockResolvedValue({ data: [] })
 })
 
 afterEach(() => {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type Stripe from 'stripe'
 import { getAuthenticatedUser } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import {
@@ -6,6 +7,19 @@ import {
   isBillingAllowedFor,
   isBillingConfigured,
 } from '@/lib/billing/stripe'
+import { PLANS, planFromPriceId, type PlanId } from '@/lib/billing/plans'
+
+/**
+ * 継続中の契約とみなすステータス。
+ * incomplete / incomplete_expired / canceled は契約なしとして扱う。
+ */
+const ONGOING_STATUSES = new Set<string>([
+  'active',
+  'trialing',
+  'past_due',
+  'unpaid',
+  'paused',
+])
 
 /**
  * リダイレクト先のベース URL を解決する。
@@ -19,9 +33,99 @@ function resolveOrigin(req: NextRequest): string {
 }
 
 /**
+ * Stripe 側で継続中の契約を取得する。
+ * DB の subscription_status は Webhook の遅延で古いことがあり、
+ * 判定に使うと二重契約を防げないため、Stripe に直接問い合わせる。
+ */
+async function listOngoingSubscriptions(
+  stripe: Stripe,
+  customerId: string
+): Promise<Stripe.Subscription[]> {
+  // list は既定で canceled を含まない
+  const { data } = await stripe.subscriptions.list({
+    customer: customerId,
+    limit: 100,
+  })
+  return data.filter((sub) => ONGOING_STATUSES.has(sub.status))
+}
+
+/**
+ * 継続中の契約がある場合の処理。新規 Checkout は作らず、
+ * アップグレードなら既存サブスクリプションの価格を差し替える。
+ * プランの反映は Webhook に任せ、ここでは DB を書かない。
+ */
+async function changeExistingPlan(params: {
+  stripe: Stripe
+  customerId: string
+  subscriptions: Stripe.Subscription[]
+  plan: 'pro' | 'business'
+  priceId: string
+  dbPlan: PlanId
+  origin: string
+}): Promise<NextResponse> {
+  const { stripe, customerId, subscriptions, plan, priceId, dbPlan, origin } =
+    params
+
+  // どれを変更しても二重課金が残るため、自動では触らない
+  if (subscriptions.length > 1) {
+    console.error('checkout: 継続中の契約が複数あります:', {
+      customerId,
+      subscriptionIds: subscriptions.map((sub) => sub.id),
+    })
+    return NextResponse.json(
+      { error: 'MULTIPLE_SUBSCRIPTIONS' },
+      { status: 409 }
+    )
+  }
+
+  const sub = subscriptions[0]
+
+  // 支払いの解消が先
+  if (sub.status !== 'active' && sub.status !== 'trialing') {
+    return NextResponse.json(
+      { error: 'SUBSCRIPTION_PAYMENT_ISSUE' },
+      { status: 409 }
+    )
+  }
+
+  const item = sub.items.data[0]
+  // 価格改定前の price などで逆引きできない場合は DB のプランで代替する
+  const currentPlan = planFromPriceId(item.price.id) ?? dbPlan
+
+  if (currentPlan === plan) {
+    return NextResponse.json({ error: 'ALREADY_ON_PLAN' }, { status: 409 })
+  }
+  if (PLANS[currentPlan].priceJpy > PLANS[plan].priceJpy) {
+    return NextResponse.json(
+      { error: 'DOWNGRADE_NOT_SUPPORTED' },
+      { status: 409 }
+    )
+  }
+
+  // 解約予定があれば解除する（両パラメータの同時指定は不可のため片方だけ送る）
+  const clearCancellation: Stripe.SubscriptionUpdateParams =
+    sub.cancel_at_period_end
+      ? { cancel_at_period_end: false }
+      : sub.cancel_at != null
+        ? { cancel_at: '' }
+        : {}
+
+  await stripe.subscriptions.update(sub.id, {
+    items: [{ id: item.id, price: priceId }],
+    proration_behavior: 'create_prorations',
+    ...clearCancellation,
+  })
+
+  return NextResponse.json({
+    url: `${origin}/settings/billing?checkout=success`,
+  })
+}
+
+/**
  * POST /api/billing/checkout
  * Body: { plan: 'pro' | 'business' }
- * Stripe Checkout セッションを作成し、リダイレクト先 URL を返す。
+ * 契約がなければ Stripe Checkout セッションを作成し、リダイレクト先 URL を返す。
+ * 継続中の契約があれば既存サブスクリプションのプランを変更する。
  */
 export async function POST(req: NextRequest) {
   try {
@@ -73,7 +177,7 @@ export async function POST(req: NextRequest) {
     // trainers 行の取得
     const { data: trainer, error: trainerError } = await supabaseAdmin
       .from('trainers')
-      .select('id, email')
+      .select('id, email, subscription_plan')
       .eq('id', user.id)
       .maybeSingle()
     if (trainerError) {
@@ -96,10 +200,24 @@ export async function POST(req: NextRequest) {
     }
 
     const stripe = getStripe()
+    const origin = resolveOrigin(req)
 
-    // Stripe Customer が未作成なら作成して保存
+    // 継続中の契約があればプラン変更、Stripe Customer が未作成なら作成して保存
     let customerId: string | null = billing?.stripe_customer_id ?? null
-    if (!customerId) {
+    if (customerId) {
+      const subscriptions = await listOngoingSubscriptions(stripe, customerId)
+      if (subscriptions.length > 0) {
+        return await changeExistingPlan({
+          stripe,
+          customerId,
+          subscriptions,
+          plan,
+          priceId,
+          dbPlan: trainer.subscription_plan,
+          origin,
+        })
+      }
+    } else {
       const customer = await stripe.customers.create({
         email: trainer.email || user.email || undefined,
         metadata: { trainer_id: user.id },
@@ -122,7 +240,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const origin = resolveOrigin(req)
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
